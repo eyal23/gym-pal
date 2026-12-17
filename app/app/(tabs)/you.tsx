@@ -68,7 +68,7 @@ export default function You() {
             : 'Not synced yet';
 
   return (
-    <Screen title="You" subtitle={session?.user.email ?? ''}>
+    <Screen keepScroll="you" title="You" subtitle={session?.user.email ?? ''}>
       <SectionTitle title="Your training" />
       <Card>
         <Text style={T.dim}>Gemini (and Claude, if you use it) reads this when planning your sessions.</Text>
