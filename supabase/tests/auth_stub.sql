@@ -11,4 +11,6 @@ create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to authenticated, anon;
 grant usage on schema public to authenticated, anon;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- Like a current Supabase project: tables are NOT granted to anon/authenticated by default,
+-- so the migrations must grant what the app needs.
+alter default privileges in schema public grant all on tables to service_role;
