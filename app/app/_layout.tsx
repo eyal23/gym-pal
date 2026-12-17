@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -47,7 +47,7 @@ function useThemeVersion() {
 function App() {
   // A theme change remounts the screens (not the database) so every screen picks up the new colours.
   const themeV = useThemeVersion();
-  const { session, loading } = useSession();
+  const { session, loading, recovery, clearRecovery } = useSession();
   const uid = session?.user.id ?? null;
   const [readyFor, setReadyFor] = useState<string | null>(null);
 
@@ -86,6 +86,13 @@ function App() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+  // Opened from a "reset password" email: go straight to choosing a new password.
+  useEffect(() => {
+    if (ready && session && recovery) {
+      clearRecovery();
+      router.push('/password');
+    }
+  }, [ready, session, recovery, clearRecovery]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   const pushed = {
@@ -114,6 +121,7 @@ function App() {
         <Stack.Screen name="import" options={{ ...pushed, title: 'Import history' }} />
         <Stack.Screen name="generate" options={{ ...pushed, title: '', presentation: 'modal' }} />
         <Stack.Screen name="ai-key" options={{ ...pushed, title: 'Gemini key' }} />
+        <Stack.Screen name="password" options={{ ...pushed, title: 'Password' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

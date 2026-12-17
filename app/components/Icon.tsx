@@ -38,6 +38,7 @@ const ICONS = {
   skip: ['forward.end.fill', 'skip_next'],
   cloudOff: ['icloud.slash', 'cloud_off'],
   cloud: ['checkmark.icloud', 'cloud_done'],
+  lock: ['lock.fill', 'lock'],
 } as const;
 
 export type IconName = keyof typeof ICONS;
