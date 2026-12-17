@@ -53,7 +53,7 @@ export default function PlanDetail() {
           </Row>
         </View>
         {p.reasoning ? (
-          <Card style={{ backgroundColor: C.claudeSoft, borderColor: 'rgba(182,156,255,0.3)' }}>
+          <Card style={{ backgroundColor: C.claudeSoft, borderColor: C.claudeLine }}>
             <Row>
               <Icon name="sparkles" size={14} color={C.claude} />
               <Text style={[T.label, { color: C.claude }]}>Why this session</Text>

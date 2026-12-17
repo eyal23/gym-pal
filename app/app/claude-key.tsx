@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { Button, Card, ClaudeBadge, Confirm, Field, Row } from '@/components/ui';
 import { BILLING_URL, ClaudeError, deleteClaudeKey, KEYS_URL, saveClaudeKey, setKeyStatus, useClaudeKey } from '@/lib/claude';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 const STEPS = [
   { title: 'Open the Claude Console', body: 'Sign in, or make a free account. It is separate from the Claude chat app.' },
@@ -138,7 +138,7 @@ export default function ClaudeKeyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   num: { width: 26, height: 26, borderRadius: R.pill, backgroundColor: C.claudeSoft, alignItems: 'center', justifyContent: 'center' },
   numText: { color: C.claude, fontWeight: '800', fontSize: 13 },
-});
+}));

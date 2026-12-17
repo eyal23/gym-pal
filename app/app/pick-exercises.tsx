@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseList } from '@/components/ExerciseList';
 import { Button, Row } from '@/components/ui';
 import { pickerOptions, resolvePick } from '@/lib/picker';
-import { C, S, T } from '@/lib/theme';
+import { C, S, T, sheet } from '@/lib/theme';
 
 export default function PickExercises() {
   const insets = useSafeAreaInsets();
@@ -56,6 +56,6 @@ export default function PickExercises() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: S.sm, padding: S.lg, backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-});
+}));

@@ -11,7 +11,7 @@ import { dayLabel, kg, num, shortDate } from '@/lib/format';
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '@/lib/muscles';
 import type { ExerciseRow, SetRow } from '@/lib/repo';
 import { e1rm, flagPrs, loadFacts, PR_LABEL } from '@/lib/stats';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 type Session = { workoutId: string; name: string; started_at: string; sets: (SetRow & { pr?: string })[] };
 
@@ -199,7 +199,7 @@ export default function ExerciseDetail() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   recRow: { paddingVertical: 9 },
   recBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-});
+}));

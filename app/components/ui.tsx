@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 export function Screen({
   children,
@@ -98,7 +98,7 @@ export function Button({
   small?: boolean;
 }) {
   const bg = { primary: C.volt, secondary: C.surface3, ghost: 'transparent', danger: C.dangerSoft, claude: C.claude }[kind];
-  const fg = { primary: C.voltInk, secondary: C.text, ghost: C.textDim, danger: C.danger, claude: '#160F2E' }[kind];
+  const fg = { primary: C.voltInk, secondary: C.text, ghost: C.textDim, danger: C.danger, claude: C.claudeInk }[kind];
   return (
     <Pressable
       onPress={onPress}
@@ -172,7 +172,7 @@ export function Chip({
 
 export function Badge({ label, color = C.volt, bg, icon }: { label: string; color?: string; bg?: string; icon?: IconName }) {
   return (
-    <View style={[styles.badge, { backgroundColor: bg ?? 'rgba(255,255,255,0.06)' }]}>
+    <View style={[styles.badge, { backgroundColor: bg ?? C.chip }]}>
       {icon ? <Icon name={icon} size={11} color={color} /> : null}
       <Text style={[styles.badgeText, { color }]}>{label}</Text>
     </View>
@@ -340,7 +340,7 @@ export function Confirm({
   );
 }
 
-export const styles = StyleSheet.create({
+export const styles = sheet(() => ({
   screen: { flex: 1, backgroundColor: C.bg },
   screenHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: S.md, paddingBottom: S.xs },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.md, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
@@ -358,10 +358,10 @@ export const styles = StyleSheet.create({
   emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: S.xs },
   field: { backgroundColor: C.surface2, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: C.text, borderWidth: 1, borderColor: C.border },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 12, paddingHorizontal: S.lg },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheetBackdrop: { flex: 1, backgroundColor: C.backdrop, justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.surface2, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingTop: S.sm },
   sheetHandle: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.surface3, marginBottom: S.md },
   sheetAction: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 15, paddingHorizontal: S.lg },
-  dialogBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: S.xl },
+  dialogBackdrop: { flex: 1, backgroundColor: C.backdrop, justifyContent: 'center', padding: S.xl },
   dialog: { backgroundColor: C.surface2, borderRadius: R.xl, padding: S.xl, gap: S.sm },
-});
+}));

@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { num, parseNum, repRange } from '@/lib/format';
 import type { SetRow as SetData } from '@/lib/repo';
 import { PR_LABEL, type PrKind } from '@/lib/stats';
-import { C, R, T } from '@/lib/theme';
+import { C, R, T, sheet } from '@/lib/theme';
 
 export type Fields = { weight: boolean; reps: boolean; seconds: boolean; metres: boolean };
 
@@ -20,10 +20,10 @@ export function fieldsFor(tracking: string): Fields {
 }
 
 export const TYPE_META: Record<string, { short: string; label: string; color: string }> = {
-  warmup: { short: 'W', label: 'Warm-up', color: C.warmup },
-  normal: { short: '', label: 'Working set', color: C.text },
-  drop: { short: 'D', label: 'Drop set', color: C.drop },
-  failure: { short: 'F', label: 'To failure', color: C.failure },
+  warmup: { short: 'W', label: 'Warm-up', get color() { return C.warmup; } },
+  normal: { short: '', label: 'Working set', get color() { return C.text; } },
+  drop: { short: 'D', label: 'Drop set', get color() { return C.drop; } },
+  failure: { short: 'F', label: 'To failure', get color() { return C.failure; } },
 };
 
 export function prevText(p: SetData | undefined, f: Fields, usesBw: boolean): string {
@@ -133,17 +133,17 @@ export const SetRowView = memo(function SetRowView({ set, label, fields, usesBw,
           {pr ? (
             <View style={[styles.flag, { backgroundColor: C.gold }]}>
               <Icon name="trophy" size={9} color="#2B1E00" />
-              <Text style={[styles.flagText, { color: '#2B1E00' }]}>{PR_LABEL[pr]}</Text>
+              <Text style={[styles.flagText, { color: C.goldInk }]}>{PR_LABEL[pr]}</Text>
             </View>
           ) : null}
           {verdict === 'over' ? (
             <View style={[styles.flag, { backgroundColor: C.claude }]}>
               <Icon name="up" size={9} color="#160F2E" />
-              <Text style={[styles.flagText, { color: '#160F2E' }]}>Above range</Text>
+              <Text style={[styles.flagText, { color: C.claudeInk }]}>Above range</Text>
             </View>
           ) : verdict === 'under' ? (
             <View style={[styles.flag, { backgroundColor: C.warn }]}>
-              <Text style={[styles.flagText, { color: '#2B1E00' }]}>Below range</Text>
+              <Text style={[styles.flagText, { color: C.goldInk }]}>Below range</Text>
             </View>
           ) : null}
         </View>
@@ -154,7 +154,7 @@ export const SetRowView = memo(function SetRowView({ set, label, fields, usesBw,
 
 export const COLS = { set: 34, check: 40, input: 64 };
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10, borderRadius: R.sm },
   rowDone: { backgroundColor: C.voltSoft },
   setCell: { width: COLS.set, alignItems: 'center' },
@@ -180,4 +180,4 @@ const styles = StyleSheet.create({
   flags: { position: 'absolute', right: 10 + COLS.check + 8, top: -5, flexDirection: 'row', gap: 4 },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6 },
   flagText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.2 },
-});
+}));

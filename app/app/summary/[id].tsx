@@ -9,7 +9,7 @@ import { useQuery } from '@/lib/db';
 import { bigKg, duration, kg, num } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/muscles';
 import { flagPrs, loadFacts, PR_LABEL } from '@/lib/stats';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 export default function Summary() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -135,9 +135,9 @@ export default function Summary() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   hero: { alignItems: 'center', gap: S.sm, paddingVertical: S.lg },
   medal: { width: 76, height: 76, borderRadius: 38, backgroundColor: C.volt, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
   muscle: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface2, paddingHorizontal: 12, paddingVertical: 8, borderRadius: R.pill },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: S.lg, backgroundColor: C.bg },
-});
+}));

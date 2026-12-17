@@ -1,4 +1,4 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -12,23 +12,24 @@ import { isDemo, loadDemoData } from '@/lib/demo';
 import { loadSettings } from '@/lib/settings';
 import { getSyncState, loadSyncMeta, scheduleSync, syncNow } from '@/lib/sync';
 import { ensureProfile } from '@/lib/repo';
-import { C } from '@/lib/theme';
+import { C, isDarkTheme, onThemeChange, themeVersion } from '@/lib/theme';
 import { useSession } from '@/lib/useSession';
 
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
-const theme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, text: C.text, border: C.border, primary: C.volt },
-};
+function navTheme() {
+  const base = isDarkTheme() ? DarkTheme : DefaultTheme;
+  return { ...base, colors: { ...base.colors, background: C.bg, card: C.bg, text: C.text, border: C.border, primary: C.volt } };
+}
 
 export default function RootLayout() {
+  useThemeVersion(); // re-render the nav theme and status bar on change
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={theme}>
-        <StatusBar style="light" />
+      <ThemeProvider value={navTheme()}>
+        <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
         <SQLiteProvider databaseName={isDemo ? 'gympal-demo.db' : 'gympal.db'} onInit={initDb}>
           <App />
         </SQLiteProvider>
@@ -37,7 +38,15 @@ export default function RootLayout() {
   );
 }
 
+function useThemeVersion() {
+  const [version, setVersion] = useState(themeVersion());
+  useEffect(() => onThemeChange(() => setVersion(themeVersion())), []);
+  return version;
+}
+
 function App() {
+  // A theme change remounts the screens (not the database) so every screen picks up the new colours.
+  const themeV = useThemeVersion();
   const { session, loading } = useSession();
   const uid = session?.user.id ?? null;
   const [readyFor, setReadyFor] = useState<string | null>(null);
@@ -90,7 +99,7 @@ function App() {
   } as const;
 
   return (
-    <Stack screenOptions={{ contentStyle: { backgroundColor: C.bg } }}>
+    <Stack key={themeV} screenOptions={{ contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />

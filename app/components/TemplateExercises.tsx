@@ -7,7 +7,7 @@ import { Card, Row } from '@/components/ui';
 import { TYPE_META } from '@/components/workout/SetRow';
 import { kg, num, repRange } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/muscles';
-import { C, S, SUPERSET_COLORS, T } from '@/lib/theme';
+import { C, S, SUPERSET_COLORS, T, sheet } from '@/lib/theme';
 
 export type TExercise = {
   id: string;
@@ -88,6 +88,6 @@ export function TemplateExercises({ exercises }: { exercises: TExercise[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   idx: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
-});
+}));

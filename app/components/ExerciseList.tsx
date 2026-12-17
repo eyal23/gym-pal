@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui';
 import { useQuery } from '@/lib/db';
 import { ago } from '@/lib/format';
 import { EQUIPMENT_LABEL, groupOf, MUSCLE_GROUPS, MUSCLE_LABEL } from '@/lib/muscles';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 export type ExerciseItem = {
   id: string;
@@ -124,10 +124,10 @@ export function ExerciseList({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   searchInput: { flex: 1, color: C.text, fontSize: 16, paddingVertical: 11 },
   item: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10, paddingHorizontal: S.lg },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: C.textDim, fontWeight: '800', fontSize: 15 },
-});
+}));

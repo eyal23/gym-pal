@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { clock } from '@/lib/format';
 import { adjustRest, stopRest, useRest } from '@/lib/rest';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 export function RestTimer() {
   const rest = useRest();
@@ -43,7 +43,7 @@ export function RestTimer() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface2, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingTop: 0, overflow: 'hidden', borderTopWidth: 1, borderColor: C.border },
   track: { height: 4, backgroundColor: C.surface3 },
   fill: { height: 4, backgroundColor: C.volt },
@@ -51,4 +51,4 @@ const styles = StyleSheet.create({
   time: { fontSize: 34, fontWeight: '800', color: C.text, letterSpacing: -1 },
   adj: { width: 52, height: 44, borderRadius: R.md, backgroundColor: C.surface3, alignItems: 'center', justifyContent: 'center' },
   adjText: { color: C.text, fontWeight: '700', fontSize: 15 },
-});
+}));

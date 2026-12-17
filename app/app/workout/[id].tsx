@@ -33,7 +33,7 @@ import {
 import { prepareRestNotifications, startRest, stopRest } from '@/lib/rest';
 import { updateRow } from '@/lib/db';
 import { addToBaseline, baselines, loadFacts, loadOf, prFor, type Baseline, type PrKind } from '@/lib/stats';
-import { C, R, S, SUPERSET_COLORS, T } from '@/lib/theme';
+import { C, R, S, SUPERSET_COLORS, T, sheet } from '@/lib/theme';
 
 type WE = {
   id: string;
@@ -503,7 +503,7 @@ function ExerciseCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   screen: { flex: 1, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
   headerBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   colInput: { width: COLS.input, textAlign: 'center' },
   addSet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, marginHorizontal: S.md, marginBottom: S.sm, borderRadius: R.sm, backgroundColor: C.surface2 },
   rpeChip: { width: 46, height: 40, borderRadius: R.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface3 },
-});
+}));
 
 // Keeps the screen on during a live workout (native only; browsers may refuse a wake lock).
 function KeepAwake() {

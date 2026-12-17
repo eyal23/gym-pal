@@ -9,7 +9,7 @@ import { kg, localDate, num, parseLocalDate, parseNum, shortDate, weekStart } fr
 import { MUSCLE_GROUPS, MUSCLE_LABEL } from '@/lib/muscles';
 import { logBodyWeight } from '@/lib/repo';
 import { loadFacts, muscleSetsByWeek } from '@/lib/stats';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 export default function Progress() {
   const [weekOffset, setWeekOffset] = useState(0);
@@ -157,9 +157,9 @@ function BodyWeightModal({ visible, onClose, last }: { visible: boolean; onClose
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   navBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: S.xl },
+  backdrop: { flex: 1, backgroundColor: C.backdrop, justifyContent: 'center', padding: S.xl },
   dialog: { backgroundColor: C.surface2, borderRadius: R.xl, padding: S.xl, gap: S.sm },
   big: { fontSize: 44, fontWeight: '800', color: C.text, minWidth: 140, textAlign: 'center', ...T.num },
-});
+}));

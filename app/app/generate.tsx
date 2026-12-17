@@ -9,7 +9,7 @@ import { Button, Card, Chip, ClaudeBadge, Field, Row } from '@/components/ui';
 import { ClaudeError, generateWorkout, useClaudeKey } from '@/lib/claude';
 import { localDate } from '@/lib/format';
 import { syncNow } from '@/lib/sync';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 const IDEAS = ['Only 40 minutes today', 'Go heavy', 'Gym is busy, no barbells', 'Shoulder is sore, go easy on pressing', 'Focus on arms'];
 
@@ -108,8 +108,8 @@ export default function GenerateScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   banner: { borderColor: C.claude, borderWidth: 1, backgroundColor: C.claudeSoft },
   bannerIcon: { width: 36, height: 36, borderRadius: R.pill, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-});
+}));

@@ -9,7 +9,7 @@ import { getDb } from '@/lib/db';
 import { clock, num, parseNum } from '@/lib/format';
 import { pickExercises } from '@/lib/picker';
 import { loadRoutineDraft, saveRoutine, type DraftExercise, type DraftRoutine, type DraftSet } from '@/lib/repo';
-import { C, R, S, SUPERSET_COLORS, T } from '@/lib/theme';
+import { C, R, S, SUPERSET_COLORS, T, sheet } from '@/lib/theme';
 
 const TYPES = ['normal', 'warmup', 'drop', 'failure'];
 const REST = [null, 60, 90, 120, 150, 180, 240];
@@ -229,10 +229,10 @@ function swap<T>(xs: T[], a: number, b: number): T[] {
   return c;
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.md, gap: S.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   col: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: C.textFaint, textTransform: 'uppercase' },
   typeBtn: { width: 30, height: 34, borderRadius: R.sm, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   input: { height: 34, borderRadius: R.sm, backgroundColor: C.surface2, color: C.text, textAlign: 'center', fontSize: 15, fontWeight: '700' },
   addSet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: R.sm, backgroundColor: C.surface2 },
-});
+}));

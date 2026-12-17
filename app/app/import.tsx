@@ -9,7 +9,7 @@ import { Button, Card, Chip, Row } from '@/components/ui';
 import { shortDate } from '@/lib/format';
 import { applyImport, parseExport, planImport, strongHasUnit, type ImportPlan, type Source } from '@/lib/importers';
 import { syncNow } from '@/lib/sync';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 const STEPS: Record<Source, string[]> = {
   strong: ['Open Strong and go to the Profile tab.', 'Tap the gear (Settings), then "Export Strong Data".', 'Save the .csv file to Files, or share it to this phone.', 'Come back here and tap "Choose file".'],
@@ -158,11 +158,11 @@ export default function ImportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   step: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.surface3, alignItems: 'center', justifyContent: 'center', marginTop: -1 },
   stepNum: { color: C.text, fontWeight: '800', fontSize: 12 },
-  newEx: { backgroundColor: 'rgba(255,181,71,0.1)', borderRadius: R.sm, padding: S.md, gap: 4 },
+  newEx: { backgroundColor: C.warmupSoft, borderRadius: R.sm, padding: S.md, gap: 4 },
   track: { height: 6, borderRadius: 3, backgroundColor: C.surface3, overflow: 'hidden' },
   fill: { height: 6, backgroundColor: C.volt },
   done: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.volt, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
-});
+}));

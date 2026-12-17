@@ -6,7 +6,7 @@ import { TYPE_META } from '@/components/workout/SetRow';
 import { kg, num } from '@/lib/format';
 import type { SetRow } from '@/lib/repo';
 import { PR_LABEL } from '@/lib/stats';
-import { C, R, T } from '@/lib/theme';
+import { C, R, T, sheet } from '@/lib/theme';
 
 export function SetLine({ s, index, usesBw }: { s: SetRow & { pr?: string }; index: number; usesBw: boolean }) {
   const meta = TYPE_META[s.set_type] ?? TYPE_META.normal;
@@ -35,7 +35,7 @@ export function SetLine({ s, index, usesBw }: { s: SetRow & { pr?: string }; ind
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   setIdx: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
   pr: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.goldSoft, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.pill },
-});
+}));

@@ -8,7 +8,7 @@ import { Button, ClaudeBadge, Empty, Row } from '@/components/ui';
 import { useQuery } from '@/lib/db';
 import { bigKg, dayLabel, duration, monthLabel, timeOfDay } from '@/lib/format';
 import { flagPrs, loadFacts } from '@/lib/stats';
-import { C, R, S, T } from '@/lib/theme';
+import { C, R, S, T, sheet } from '@/lib/theme';
 
 type W = { id: string; name: string; started_at: string; finished_at: string; planned_session_id: string | null; plan_by: string | null };
 type Line = { workout_id: string; name: string; sets: number };
@@ -122,8 +122,8 @@ export default function History() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: S.sm, backgroundColor: C.bg, marginTop: S.sm },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.sm, marginBottom: S.md, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   prPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.goldSoft, paddingHorizontal: 8, paddingVertical: 4, borderRadius: R.pill },
-});
+}));

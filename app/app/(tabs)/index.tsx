@@ -10,7 +10,7 @@ import { dayLabel, localDate, parseLocalDate, weekStart } from '@/lib/format';
 import { activeWorkoutId, startWorkout } from '@/lib/repo';
 import { useSyncState, syncNow } from '@/lib/sync';
 import { lineText, templateLines, type TemplateLine } from '@/lib/templates';
-import { C, R, S, SUPERSET_COLORS, T } from '@/lib/theme';
+import { C, R, S, SUPERSET_COLORS, T, sheet } from '@/lib/theme';
 
 type Plan = { id: string; name: string; planned_date: string; status: string; created_by: string; reasoning: string | null; lines: TemplateLine[] };
 type Routine = { id: string; name: string; folder: string | null; updated_by: string; lines: TemplateLine[]; last: string | null };
@@ -141,7 +141,7 @@ export default function Today() {
 
       <Row>
         {next ? <Button title="Generate" kind="secondary" icon="sparkles" onPress={() => router.push('/generate')} style={{ flex: 1 }} /> : null}
-        <Button title={next ? 'Empty workout' : 'Start empty workout'} kind="secondary" icon="plus" onPress={() => start({})} style={{ flex: 1 }} />
+        <Button title={next ? 'Empty' : 'Start empty workout'} kind="secondary" icon="plus" onPress={() => start({})} style={{ flex: 1 }} />
       </Row>
 
       <SectionTitle
@@ -259,10 +259,10 @@ function groupBy<T>(xs: T[], key: (x: T) => string) {
   return m;
 }
 
-const styles = StyleSheet.create({
+const styles = sheet(() => ({
   activeBanner: { flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.volt, borderRadius: R.lg, padding: S.lg },
   pulse: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.voltInk },
-  nextCard: { backgroundColor: C.surface, borderRadius: R.xl, padding: S.lg + 2, gap: S.lg, borderWidth: 1, borderColor: 'rgba(182,156,255,0.35)' },
+  nextCard: { backgroundColor: C.surface, borderRadius: R.xl, padding: S.lg + 2, gap: S.lg, borderWidth: 1, borderColor: C.claudeLine },
   lineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.textFaint },
   upRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.md, paddingHorizontal: S.lg },
   topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
@@ -275,4 +275,4 @@ const styles = StyleSheet.create({
   weekDot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   weekDotDone: { backgroundColor: C.volt },
   weekDotToday: { borderWidth: 1.5, borderColor: C.textDim },
-});
+}));

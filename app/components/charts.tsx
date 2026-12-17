@@ -97,7 +97,7 @@ export function ColumnChart({ values, labels, height = 90, highlightLast = true 
                 width: '100%',
                 height: Math.max(3, (v / max) * (height - 16)),
                 borderRadius: 4,
-                backgroundColor: v === 0 ? C.surface3 : highlightLast && i === values.length - 1 ? C.volt : 'rgba(200,245,96,0.45)',
+                backgroundColor: v === 0 ? C.surface3 : highlightLast && i === values.length - 1 ? C.volt : C.voltMid,
               }}
             />
           </View>

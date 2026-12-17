@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
+import { ThemePicker, themeBlurb } from '@/components/ThemePicker';
 import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
 import { useClaudeKey } from '@/lib/claude';
@@ -94,6 +95,10 @@ export default function You() {
         />
         <Button title={dirty ? 'Save' : 'Saved'} kind={dirty ? 'primary' : 'secondary'} onPress={save} disabled={!dirty} />
       </Card>
+
+      <SectionTitle title="Theme" />
+      <ThemePicker />
+      <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>{themeBlurb()} Saved on this phone.</Text>
 
       <SectionTitle title="Claude" />
       <Card style={{ padding: 0, gap: 0 }}>
