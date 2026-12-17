@@ -110,7 +110,8 @@ export default function Today() {
         <Card style={{ alignItems: 'flex-start' }}>
           <ClaudeBadge label="Claude" />
           <Text style={T.heading}>No session planned</Text>
-          <Text style={T.dim}>Ask Claude to plan your next session. It will show up here with targets for every set.</Text>
+          <Text style={T.dim}>Let Claude plan your next session from your history. It shows up here with targets for every set.</Text>
+          <Button title="Generate workout" kind="claude" icon="sparkles" onPress={() => router.push('/generate')} />
         </Card>
       ) : null}
 
@@ -138,7 +139,10 @@ export default function Today() {
         </>
       ) : null}
 
-      <Button title="Start empty workout" kind="secondary" icon="plus" onPress={() => start({})} />
+      <Row>
+        {next ? <Button title="Generate" kind="secondary" icon="sparkles" onPress={() => router.push('/generate')} style={{ flex: 1 }} /> : null}
+        <Button title={next ? 'Empty workout' : 'Start empty workout'} kind="secondary" icon="plus" onPress={() => start({})} style={{ flex: 1 }} />
+      </Row>
 
       <SectionTitle
         title="Routines"

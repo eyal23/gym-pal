@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
+import { useClaudeKey } from '@/lib/claude';
 import { isDemo } from '@/lib/demo';
 import { ago, clock, timeOfDay } from '@/lib/format';
 import { saveProfile } from '@/lib/repo';
@@ -24,6 +25,7 @@ export default function You() {
   const [pending, setPending] = useState(0);
   const [restOpen, setRestOpen] = useState(false);
   const [signOut, setSignOut] = useState(false);
+  const claudeKey = useClaudeKey();
 
   useEffect(() => {
     dirtyCount().then(setPending);
@@ -91,6 +93,18 @@ export default function You() {
           multiline
         />
         <Button title={dirty ? 'Save' : 'Saved'} kind={dirty ? 'primary' : 'secondary'} onPress={save} disabled={!dirty} />
+      </Card>
+
+      <SectionTitle title="Claude" />
+      <Card style={{ padding: 0, gap: 0 }}>
+        <Pressable onPress={() => router.push('/claude-key')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
+          <Icon name="sparkles" size={18} color={C.claude} />
+          <View style={{ flex: 1 }}>
+            <Text style={T.body}>Claude API key</Text>
+            <Text style={T.small}>{claudeKey.last4 ? `Connected, key ending in …${claudeKey.last4}` : claudeKey.loading ? 'Checking…' : 'Not set up. Needed for Generate workout'}</Text>
+          </View>
+          <Icon name="right" size={14} color={C.textFaint} />
+        </Pressable>
       </Card>
 
       <SectionTitle title="Workout" />
