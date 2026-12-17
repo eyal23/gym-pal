@@ -8,6 +8,7 @@ const b = base.replace(/\/$/, '');
 
 copyFileSync('web/sw.js', join(dist, 'sw.js'));
 copyFileSync('web/register-sw.js', join(dist, 'register-sw.js'));
+copyFileSync('web/away.html', join(dist, 'away.html')); // shown in a tab that another tab took over
 copyFileSync('web/icon-512.png', join(dist, 'icon-512.png'));
 copyFileSync('web/icon-180.png', join(dist, 'apple-touch-icon.png'));
 rmSync(join(dist, 'demo-data.json'), { force: true }); // local demo data never ships

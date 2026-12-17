@@ -8,7 +8,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-import { getDb, getMeta, notifyChange, setMeta } from './db';
+import { getDb, getMeta, isDbOpen, notifyChange, setMeta } from './db';
 import { fromServer, OPTIONAL_SERVER_COLUMNS, TABLE_ORDER, TABLES, toServer, type TableName } from './db/schema';
 import { isDemo } from './demo';
 import { supabase } from './supabase';
@@ -108,7 +108,7 @@ let running: Promise<void> | null = null;
 let again = false;
 
 export function syncNow(): Promise<void> {
-  if (isDemo) return Promise.resolve();
+  if (isDemo || !isDbOpen()) return Promise.resolve();
   if (running) {
     again = true;
     return running;

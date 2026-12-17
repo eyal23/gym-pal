@@ -12,6 +12,8 @@ export function getDb(): SQLiteDatabase {
   return db;
 }
 
+export const isDbOpen = () => db !== null;
+
 export function setUserId(id: string | null) {
   userId = id;
 }

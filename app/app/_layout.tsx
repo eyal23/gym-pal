@@ -1,13 +1,13 @@
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { getMeta, initDb, onLocalWrite, setMeta, setUserId, wipeLocal } from '@/lib/db';
+import { DbGate } from '@/components/DbGate';
+import { getMeta, onLocalWrite, setMeta, setUserId, wipeLocal } from '@/lib/db';
 import { isDemo, loadDemoData } from '@/lib/demo';
 import { loadSettings } from '@/lib/settings';
 import { getSyncState, loadSyncMeta, scheduleSync, syncNow } from '@/lib/sync';
@@ -30,9 +30,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navTheme()}>
         <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
-        <SQLiteProvider databaseName={isDemo ? 'gympal-demo.db' : 'gympal.db'} onInit={initDb}>
+        <DbGate name={isDemo ? 'gympal-demo.db' : 'gympal.db'}>
           <App />
-        </SQLiteProvider>
+        </DbGate>
       </ThemeProvider>
     </SafeAreaProvider>
   );

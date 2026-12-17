@@ -2,6 +2,17 @@
 (function () {
   if (!('serviceWorker' in navigator)) return;
   var base = document.currentScript.src.replace(/register-sw\.js.*$/, '');
+
+  // Only one tab can open the offline database. A newly opened tab (for example from a
+  // password-reset email) tells the others to step aside; they move to a small page that
+  // lets them come back. Leaving the page is what frees the database for the new tab.
+  if (typeof BroadcastChannel !== 'undefined') {
+    var tabs = new BroadcastChannel('gympal-tabs');
+    tabs.onmessage = function (e) {
+      if (e.data === 'takeover') window.location.replace(base + 'away.html');
+    };
+    tabs.postMessage('takeover');
+  }
   navigator.serviceWorker.register(base + 'sw.js', { scope: base }).then(function (reg) {
     if (window.crossOriginIsolated) return;
     if (sessionStorage.getItem('gympal-sw-reload')) return; // avoid a reload loop
