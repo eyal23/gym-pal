@@ -1,0 +1,50 @@
+# Builds the Expo web version and publishes it to GitHub Pages as an installable home-screen app.
+name: Web app
+on:
+  push:
+    branches: [main, claude/project-thread-1bhts8]
+    paths: ['app/**', '.github/workflows/web-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      # Public values (the publishable key is meant for clients; every table is behind RLS).
+      EXPO_PUBLIC_SUPABASE_URL: https://ncrjzzuypvvzvxsrhxea.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_RW6I4p1gvUUuc_Si8RVnOA_GbJJ95uF
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx expo export --platform web --output-dir dist
+      - run: node scripts/web-postbuild.mjs dist /gym-pal
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

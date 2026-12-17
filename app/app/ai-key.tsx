@@ -11,7 +11,7 @@ import { C, R, S, T, sheet } from '@/lib/theme';
 
 const STEPS = [
   { title: 'Open Google AI Studio', body: 'Sign in with any Google account. It is free and needs no card.' },
-  { title: 'Create a key', body: 'Tap "Create API key". If it asks, let it make a new project. The key starts with AIza.' },
+  { title: 'Create a key', body: 'Tap "Create API key". If it asks, let it make a new project.' },
   { title: 'Copy it', body: 'Tap the copy button next to the key.' },
   { title: 'Paste it below', body: 'Gym Pal checks it with Google and stores it encrypted on the server. It never stays on this phone.' },
 ];
@@ -94,7 +94,7 @@ export default function AiKeyScreen() {
               label="Your API key"
               value={key}
               onChangeText={(t) => (setKey(t), setError(null))}
-              placeholder="AIza…"
+              placeholder="Paste your key"
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
@@ -102,7 +102,7 @@ export default function AiKeyScreen() {
             />
             {error ? <Text style={[T.small, { color: C.danger }]}>{error}</Text> : null}
             {offline ? <Text style={[T.small, { color: C.warmup }]}>You seem to be offline. Connect to check and save the key.</Text> : null}
-            <Button title={busy ? 'Checking with Google…' : 'Check and save'} kind="claude" onPress={save} loading={busy} disabled={!key.trim().startsWith('AIza') || busy} />
+            <Button title={busy ? 'Checking with Google…' : 'Check and save'} kind="claude" onPress={save} loading={busy} disabled={key.trim().length < 30 || busy} />
             {replacing ? <Button title="Cancel" kind="ghost" small onPress={() => setReplacing(false)} /> : null}
           </Card>
         </>

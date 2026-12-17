@@ -57,8 +57,9 @@ Deno.serve(async (req) => {
 // Key
 // ---------------------------------------------------------------------------
 async function saveKey(admin: SupabaseClient, userId: string, key: string) {
-  if (!/^AIza[0-9A-Za-z_\-]{30,}$/.test(key)) {
-    return reply(400, { error: "That doesn't look like a Gemini API key. It starts with AIza." });
+  // Google AI Studio keys start with "AIza" (older) or "AQ." (newer).
+  if (!/^(AIza|AQ\.)[0-9A-Za-z_.\-]{30,}$/.test(key)) {
+    return reply(400, { error: "That doesn't look like a Gemini API key. Copy it again from Google AI Studio." });
   }
   const r = await geminiModels(key);
   if (!r.ok) return reply(r.status === 502 ? 502 : 400, { error: r.error });
@@ -92,29 +93,31 @@ async function geminiModels(key: string): Promise<{ ok: true; models: GeminiMode
 }
 
 // Best free text models first. Google renames and retires models often, so this ranks whatever the
-// key can see instead of hard-coding one name: newest version first, Flash before Lite, no
-// image/audio/tts/live/embedding variants. Pro models are paid-only on the free tier.
+// key can see instead of hard-coding one name. Checked with a free key on 2026-12-17: numbered
+// Flash models (gemini-3.8-flash) answer on the free tier, while the gemini-4 codenames were
+// paid-only, retired or overloaded. So: numbered Flash newest first, then the flash-latest alias,
+// then everything else; never image/audio/tts/live/embedding variants or Pro (paid-only).
 export function pickModels(models: GeminiModel[]): string[] {
   const ids = models
     .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
     .map((m) => m.name.replace(/^models\//, ""))
     .filter((id) => /^gemini-/.test(id))
-    .filter((id) => !/(image|tts|audio|live|embed|robotics|transcribe|computer|banana|omni|exp|pro|-\d{3}$)/.test(id));
+    .filter((id) => !/(image|tts|audio|live|embed|robotics|transcribe|computer|banana|omni|exp|pro|lite|-\d{3}$)/.test(id));
   const version = (id: string) => Number(id.match(/^gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
-  const rank = (id: string) => (id.includes("lite") ? 1 : 0) + (id.includes("preview") ? 0.5 : 0);
-  const sorted = ids.sort((a, b) => version(b) - version(a) || rank(a) - rank(b) || a.length - b.length);
-  return sorted;
+  const tier = (id: string) => (/^gemini-\d+(\.\d+)?-flash$/.test(id) ? 0 : id === "gemini-flash-latest" ? 1 : /preview/.test(id) ? 3 : 2);
+  return ids.sort((a, b) => tier(a) - tier(b) || version(b) - version(a) || a.length - b.length);
 }
 
 type GenResult = { ok: true; text: string; model: string } | { ok: false; status: number; error: string; code?: string };
 
-async function callGemini(key: string, model: string, system: string, user: string, schema: object, legacy = false): Promise<GenResult> {
-  const generationConfig = legacy
-    ? { responseMimeType: "application/json", responseJsonSchema: schema }
-    : { responseFormat: { text: { mimeType: "application/json", schema } } };
+async function callGemini(key: string, model: string, system: string, user: string, schema: object, timeoutMs: number): Promise<GenResult> {
+  // Checked against the live API on 2026-12-17: responseMimeType + responseJsonSchema works;
+  // the newer responseFormat.text shape is rejected for application/json.
+  const generationConfig = { responseMimeType: "application/json", responseJsonSchema: schema };
   let res: Response;
   try {
     res = await fetch(`${GEMINI}/models/${model}:generateContent`, {
+      signal: AbortSignal.timeout(timeoutMs),
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -123,17 +126,16 @@ async function callGemini(key: string, model: string, system: string, user: stri
         generationConfig,
       }),
     });
-  } catch {
-    return { ok: false, status: 502, error: "Couldn't reach Google. Try again." };
+  } catch (e) {
+    if ((e as Error)?.name === "TimeoutError") return { ok: false, status: 504, error: "Gemini is busy right now. Try again in a few minutes.", code: "upstream" };
+    return { ok: false, status: 502, error: "Couldn't reach Google. Try again.", code: "upstream" };
   }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = String(j?.error?.message ?? "");
-    if (res.status === 400 && !legacy && /unknown name|cannot find field|responseFormat/i.test(msg)) {
-      return callGemini(key, model, system, user, schema, true);
-    }
     if (res.status === 429) return { ok: false, status: 429, error: "You've hit Gemini's free limit for now. Try again later, or tomorrow.", code: "quota" };
-    if (res.status === 404) return { ok: false, status: 404, error: "Model not available." , code: "model" };
+    if (res.status === 404) return { ok: false, status: 404, error: "Model not available.", code: "model" };
+    if (res.status === 503) return { ok: false, status: 503, error: "Gemini is busy right now. Try again in a few minutes.", code: "upstream" };
     if (res.status === 400 && /API key/i.test(msg)) return { ok: false, status: 400, error: "Your Gemini key stopped working. Add it again in You > AI key.", code: "bad_key" };
     if (res.status === 403) return { ok: false, status: 400, error: "Your Gemini key isn't allowed to do this. Make a new key in Google AI Studio.", code: "bad_key" };
     console.error(model, res.status, msg);
@@ -266,13 +268,17 @@ async function generate(admin: SupabaseClient, db: SupabaseClient, userId: strin
 
   const listed = await geminiModels(apiKey);
   if (!listed.ok) return reply(listed.status, { error: listed.error, code: listed.status === 400 ? "bad_key" : undefined });
-  const candidates = pickModels(listed.models).slice(0, 4);
+  const candidates = pickModels(listed.models).slice(0, 3);
   if (!candidates.length) return reply(400, { error: "Your key can't use any Gemini text model.", code: "bad_key" });
 
   // Try the best model first; on a free-tier limit or a retired model, step down to the next one.
   let result: GenResult = { ok: false, status: 502, error: "Gemini couldn't answer right now. Try again." };
+  // Edge Functions stop after ~150 s, so every try gets what is left of a 130 s budget.
+  const deadline = Date.now() + 130_000;
   for (const model of candidates) {
-    result = await callGemini(apiKey, model, SYSTEM, `${context}\n\n${ask}`, PLAN_SCHEMA);
+    const left = deadline - Date.now();
+    if (left < 15_000) break;
+    result = await callGemini(apiKey, model, SYSTEM, `${context}\n\n${ask}`, PLAN_SCHEMA, left);
     if (result.ok || !["quota", "model", "upstream"].includes(result.code ?? "")) break;
   }
   if (!result.ok) return reply(result.status, { error: result.error, code: result.code });

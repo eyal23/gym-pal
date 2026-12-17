@@ -46,7 +46,7 @@ export default function SignIn() {
             <Icon name="dumbbell" size={34} color={C.voltInk} />
           </View>
           <Text style={T.hero}>Gym Pal</Text>
-          <Text style={T.dim}>Log it. Claude plans the next one.</Text>
+          <Text style={T.dim}>Log it. Plan the next one.</Text>
         </View>
         {!isConfigured && (
           <Text style={{ color: C.danger }}>Supabase is not configured. Copy .env.example to .env and fill in the project URL and key.</Text>
