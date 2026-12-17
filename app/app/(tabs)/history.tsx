@@ -4,7 +4,7 @@ import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { ClaudeBadge, Empty, Row } from '@/components/ui';
+import { Button, ClaudeBadge, Empty, Row } from '@/components/ui';
 import { useQuery } from '@/lib/db';
 import { bigKg, dayLabel, duration, monthLabel, timeOfDay } from '@/lib/format';
 import { flagPrs, loadFacts } from '@/lib/stats';
@@ -69,7 +69,7 @@ export default function History() {
             {data ? <Text style={T.dim}>{data.workouts.length} workouts</Text> : null}
           </View>
         }
-        ListEmptyComponent={data ? <Empty icon="history" title="No workouts yet" body="Finished workouts show up here." /> : undefined}
+        ListEmptyComponent={data ? <Empty icon="history" title="No workouts yet" body="Finished workouts show up here. Coming from Strong or Hevy? Bring your history over." action={<Button title="Import history" small onPress={() => router.push('/import')} />} /> : undefined}
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHead}>
             <Text style={T.label}>{section.title}</Text>

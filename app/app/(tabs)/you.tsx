@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -102,6 +103,18 @@ export default function You() {
         </Pressable>
       </Card>
       <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>Used when an exercise has no rest time of its own. Weights are in kg.</Text>
+
+      <SectionTitle title="Data" />
+      <Card style={{ padding: 0, gap: 0 }}>
+        <Pressable onPress={() => router.push('/import')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
+          <Icon name="history" size={18} color={C.textDim} />
+          <View style={{ flex: 1 }}>
+            <Text style={T.body}>Import from Strong or Hevy</Text>
+            <Text style={T.small}>Bring over your past workouts from a .csv export</Text>
+          </View>
+          <Icon name="right" size={14} color={C.textFaint} />
+        </Pressable>
+      </Card>
 
       <SectionTitle title="Sync" />
       <Card>
