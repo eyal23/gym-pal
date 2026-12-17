@@ -32,7 +32,34 @@ writeFileSync(
   ),
 );
 
+// The page behind the app must be dark too, or iOS shows white/grey strips under the status bar
+// and the home bar. The app repaints it when the theme changes (lib/theme.ts).
+const pageStyle = `<style>
+      html, body { background-color: #0B0C0F; }
+      html, body, #root { height: var(--app-height, 100%) !important; }
+    </style>`;
+
+// Opened from the iPhone home screen, iOS can report a page height that leaves out the status bar,
+// so the app ends short of the bottom edge and a blank strip shows under the tab bar. When the
+// page is shorter than the screen, stretch it to the full screen height.
+const fullScreenFix = `<script>
+(function () {
+  var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (!standalone) return;
+  var fit = function () {
+    var portrait = window.innerHeight >= window.innerWidth;
+    var full = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+    document.documentElement.style.setProperty('--app-height', Math.max(window.innerHeight, full) + 'px');
+  };
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+})();
+</script>`;
+
 const head = [
+  pageStyle,
+  fullScreenFix,
   `<link rel="manifest" href="${b}/manifest.webmanifest">`,
   `<link rel="apple-touch-icon" href="${b}/apple-touch-icon.png">`,
   `<meta name="apple-mobile-web-app-capable" content="yes">`,

@@ -69,9 +69,9 @@ export default function You() {
 
   return (
     <Screen title="You" subtitle={session?.user.email ?? ''}>
-      <SectionTitle title="For Claude" />
+      <SectionTitle title="Your training" />
       <Card>
-        <Text style={T.dim}>Claude reads this when it plans your sessions and routines.</Text>
+        <Text style={T.dim}>Gemini (and Claude, if you use it) reads this when planning your sessions.</Text>
         <Field label="Goal" value={goal} onChangeText={(t) => (setGoal(t), setDirty(true))} placeholder="strength" />
         <View style={{ gap: 6 }}>
           <Text style={T.label}>Days per week</Text>
@@ -88,7 +88,7 @@ export default function You() {
         </View>
         <Field label="Preferred split" value={split} onChangeText={(t) => (setSplit(t), setDirty(true))} placeholder="e.g. full body, upper/lower" />
         <Field
-          label="Notes for Claude"
+          label="Notes for planning"
           value={notes}
           onChangeText={(t) => (setNotes(t), setDirty(true))}
           placeholder="Injuries, equipment you don't have, what you enjoy…"
