@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -19,8 +19,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { C, R, S, T, sheet } from '@/lib/theme';
 
+// Scroll positions kept across a theme change, which remounts every screen.
+const savedOffsets = new Map<string, number>();
+
 export function Screen({
   children,
+  keepScroll,
   scroll = true,
   title,
   subtitle,
@@ -29,6 +33,8 @@ export function Screen({
   padTop = true,
 }: {
   children: ReactNode;
+  /** Remember the scroll position under this name and come back to it after a remount. */
+  keepScroll?: string;
   scroll?: boolean;
   title?: string;
   subtitle?: string;
@@ -37,6 +43,8 @@ export function Screen({
   padTop?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const restored = useRef(false);
   const header = title ? (
     <View style={styles.screenHeader}>
       <View style={{ flex: 1 }}>
@@ -56,10 +64,23 @@ export function Screen({
     );
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.screen}
       contentContainerStyle={[pad, { paddingBottom: 120, paddingHorizontal: S.lg, gap: S.lg }]}
       keyboardShouldPersistTaps="handled"
-      refreshControl={refreshControl}>
+      refreshControl={refreshControl}
+      scrollEventThrottle={64}
+      onScroll={keepScroll ? (e) => savedOffsets.set(keepScroll, e.nativeEvent.contentOffset.y) : undefined}
+      onContentSizeChange={
+        keepScroll
+          ? (_w, h) => {
+              if (restored.current) return;
+              const y = savedOffsets.get(keepScroll) ?? 0;
+              if (y > 0) scrollRef.current?.scrollTo({ y, animated: false });
+              if (h >= y) restored.current = true; // keep trying until the content is tall enough
+            }
+          : undefined
+      }>
       {header}
       {children}
     </ScrollView>
