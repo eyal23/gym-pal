@@ -207,6 +207,7 @@ export default function EditRoutine() {
 
 function NumInput({ value, onChange, width = 44, decimal }: { value: number | null; onChange: (v: number | null) => void; width?: number; decimal?: boolean }) {
   const [text, setText] = useState(num(value));
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- copies loaded data into editable form state
   useEffect(() => setText(num(value)), [value]);
   return (
     <TextInput

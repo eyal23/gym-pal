@@ -5,10 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loadTemplate, TemplateExercises } from '@/components/TemplateExercises';
 import { ActionSheet, Badge, Button, ClaudeBadge, Confirm, Empty, Row } from '@/components/ui';
-import { useQuery } from '@/lib/db';
+import { useQuery , getDb } from '@/lib/db';
 import { dayLabel } from '@/lib/format';
 import { activeWorkoutId, deleteRoutine, startWorkout } from '@/lib/repo';
-import { getDb } from '@/lib/db';
 import { C, S, T } from '@/lib/theme';
 
 export default function RoutineDetail() {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 
 import { BarList, ColumnChart, LineChart } from '@/components/charts';
 import { Icon } from '@/components/Icon';
@@ -12,6 +12,7 @@ import { loadFacts, muscleSetsByWeek } from '@/lib/stats';
 import { C, R, S, T, sheet } from '@/lib/theme';
 
 export default function Progress() {
+  const [now] = useState(() => Date.now());
   const [weekOffset, setWeekOffset] = useState(0);
   const [grouped, setGrouped] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -60,7 +61,7 @@ export default function Progress() {
 
   const bwPoints = (data?.bw ?? []).map((b) => ({ x: parseLocalDate(b.measured_on).getTime(), y: b.weight_kg }));
   const latest = data?.bw[data.bw.length - 1];
-  const monthAgo = data?.bw.filter((b) => b.measured_on <= localDate(new Date(Date.now() - 30 * 86400000))).pop();
+  const monthAgo = data?.bw.filter((b) => b.measured_on <= localDate(new Date(now - 30 * 86400000))).pop();
 
   return (
     <Screen title="Progress">

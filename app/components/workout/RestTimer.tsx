@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -10,7 +10,7 @@ import { C, R, S, T, sheet } from '@/lib/theme';
 export function RestTimer() {
   const rest = useRest();
   const insets = useSafeAreaInsets();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!rest) return;
     const t = setInterval(() => setNow(Date.now()), 250);

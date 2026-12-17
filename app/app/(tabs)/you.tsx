@@ -44,6 +44,7 @@ export default function You() {
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     if (profile === undefined || dirty) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- copies loaded data into editable form state
     setGoal(profile?.goal ?? 'strength');
     setDays(profile?.days_per_week ?? null);
     setSplit(profile?.preferred_split ?? '');

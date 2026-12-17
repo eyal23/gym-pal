@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, Row } from '@/components/ui';
@@ -39,6 +39,7 @@ export default function ImportScreen() {
     if (!text) return;
     try {
       const parsed = parseExport(text, unit);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- copies loaded data into editable form state
       setSource(parsed.source);
       setNeedsUnit(parsed.source === 'strong' && !strongHasUnit(text));
       planImport(parsed).then(setPlan);

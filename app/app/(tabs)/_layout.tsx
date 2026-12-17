@@ -5,7 +5,9 @@ import { Icon, type IconName } from '@/components/Icon';
 import { C } from '@/lib/theme';
 
 function tabIcon(name: IconName) {
-  return ({ color }: { color: import('react-native').ColorValue }) => <Icon name={name} size={22} color={color} />;
+  return function TabIcon({ color }: { color: import('react-native').ColorValue }) {
+    return <Icon name={name} size={22} color={color} />;
+  };
 }
 
 export default function TabLayout() {

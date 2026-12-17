@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { num, parseNum, repRange } from '@/lib/format';

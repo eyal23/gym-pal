@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, StyleSheet, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
 import { Icon } from '@/components/Icon';
@@ -22,6 +22,7 @@ const RANGES = [
 ] as const;
 
 export default function ExerciseDetail() {
+  const [now] = useState(() => Date.now());
   const { id } = useLocalSearchParams<{ id: string }>();
   const [range, setRange] = useState<(typeof RANGES)[number]['key']>('1y');
   const [showAll, setShowAll] = useState(false);
@@ -89,7 +90,7 @@ export default function ExerciseDetail() {
   if (!data || !view) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
   const { ex } = data;
   const secondary: string[] = ex.secondary_muscles ? JSON.parse(ex.secondary_muscles) : [];
-  const cutoff = Date.now() - RANGES.find((r) => r.key === range)!.days * 86400000;
+  const cutoff = now - RANGES.find((r) => r.key === range)!.days * 86400000;
   const points = view.series.filter((p) => p.x >= cutoff);
   const sessions = showAll ? view.sessions : view.sessions.slice(0, 8);
   const custom = !!ex.user_id;

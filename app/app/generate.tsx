@@ -2,7 +2,7 @@
 // Default needs no input; an optional note adds what they want today. No chat.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, ClaudeBadge, Field, Row } from '@/components/ui';

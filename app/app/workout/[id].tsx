@@ -9,7 +9,7 @@ import { ActionSheet, Button, Confirm, Row, type SheetAction } from '@/component
 import { ElapsedClock } from '@/components/workout/ElapsedClock';
 import { RestTimer } from '@/components/workout/RestTimer';
 import { COLS, fieldsFor, SetRowView, TYPE_META } from '@/components/workout/SetRow';
-import { getDb, useQuery } from '@/lib/db';
+import { getDb, useQuery , updateRow } from '@/lib/db';
 import { clock, dayLabel, kg, num } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/muscles';
 import { pickExercises } from '@/lib/picker';
@@ -31,7 +31,6 @@ import {
   type SetRow,
 } from '@/lib/repo';
 import { prepareRestNotifications, startRest, stopRest } from '@/lib/rest';
-import { updateRow } from '@/lib/db';
 import { addToBaseline, baselines, loadFacts, loadOf, prFor, type Baseline, type PrKind } from '@/lib/stats';
 import { C, R, S, SUPERSET_COLORS, T, sheet } from '@/lib/theme';
 
@@ -145,6 +144,7 @@ export default function WorkoutScreen() {
   const [notes, setNotes] = useState('');
   useEffect(() => {
     if (data) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- copies loaded data into editable form state
       setName(data.w.name);
       setNotes(data.w.notes ?? '');
     }

@@ -2,7 +2,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Card, ClaudeBadge, Confirm, Field, Row } from '@/components/ui';
