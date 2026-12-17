@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.local.sql
+import.sql
+supabase/.temp/
+.DS_Store

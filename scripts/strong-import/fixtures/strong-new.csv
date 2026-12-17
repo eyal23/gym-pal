@@ -1,0 +1,5 @@
+Workout #;Date;Workout Name;Duration (sec);Exercise Name;Set Order;Weight (kg);Reps;RPE;Distance (meters);Seconds;Notes;Workout Notes
+1;2026-11-01 10:00:00;Legs;3900;Squat (Barbell);W;60;5;;;;;
+1;2026-11-01 10:00:00;Legs;3900;Squat (Barbell);1;140;5;8.5;;;;
+1;2026-11-01 10:00:00;Legs;3900;Squat (Barbell);2;140;5;9;;;;
+1;2026-11-01 10:00:00;Legs;3900;Plank;1;;;;;60;;
