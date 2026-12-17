@@ -3,7 +3,7 @@
 //    cross-origin isolated page. This worker adds the COOP/COEP headers to every same-origin response.
 // 2. It keeps a copy of the app files so the home-screen app still opens with no signal at the gym.
 //    Network first, cache as fallback, so a new version shows up on the next launch with signal.
-const CACHE = 'gympal-v1';
+const CACHE = 'gympal-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -26,7 +26,9 @@ self.addEventListener('fetch', (e) => {
     (async () => {
       const cache = await caches.open(CACHE);
       try {
-        const res = await fetch(req);
+        // Pages lets browsers keep index.html for 10 minutes; the page itself must always be fresh
+        // so a new version shows up right away. Built JS files have hashed names, so they can stay cached.
+        const res = await fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined);
         if (res.ok) cache.put(req.mode === 'navigate' ? './' : req, res.clone()).catch(() => {});
         return withIsolation(res);
       } catch (err) {
