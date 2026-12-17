@@ -72,7 +72,14 @@ async function pullTable(table: TableName): Promise<number> {
   const db = getDb();
   const cursorKey = `pulled:${table}`;
   const cursor = await getMeta(cursorKey);
-  const since = cursor ? new Date(new Date(cursor).getTime() - OVERLAP_MS).toISOString() : null;
+  // Look back a few seconds only when the cursor is recent (a write could still be landing);
+  // an older cursor is final. Without this, rows saved together (like an import) were pulled
+  // again on every sync.
+  const since = cursor
+    ? Date.now() - new Date(cursor).getTime() < 5 * 60_000
+      ? new Date(new Date(cursor).getTime() - OVERLAP_MS).toISOString()
+      : cursor
+    : null;
   const cols = Object.keys(TABLES[table]);
   let offset = 0;
   let total = 0;
