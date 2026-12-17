@@ -1,9 +1,9 @@
 import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { isDemo } from './demo';
-import { supabase } from './supabase';
+import { openedFromRecovery, supabase } from './supabase';
 
 // Refresh the auth token only while the app is in the foreground.
 if (!isDemo)
@@ -17,6 +17,7 @@ const DEMO_SESSION = { user: { id: 'demo', email: 'demo@gym-pal.local' } } as un
 export function useSession() {
   const [session, setSession] = useState<Session | null>(isDemo ? DEMO_SESSION : null);
   const [loading, setLoading] = useState(!isDemo);
+  const [recovery, setRecovery] = useState(!isDemo && openedFromRecovery);
 
   useEffect(() => {
     if (isDemo) return;
@@ -24,9 +25,13 @@ export function useSession() {
       setSession(data.session);
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
-  return { session, loading };
+  const clearRecovery = useCallback(() => setRecovery(false), []);
+  return { session, loading, recovery, clearRecovery };
 }

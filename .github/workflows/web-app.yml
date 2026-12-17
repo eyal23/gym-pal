@@ -2,7 +2,10 @@
 name: Web app
 on:
   push:
-    branches: [main, claude/project-thread-1bhts8]
+    branches: [main]
+    paths: ['app/**', '.github/workflows/web-app.yml']
+  # Pull requests only build (a check that the web app still compiles); publishing happens from main.
+  pull_request:
     paths: ['app/**', '.github/workflows/web-app.yml']
   workflow_dispatch:
 
@@ -12,7 +15,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,6 +43,7 @@ jobs:
           path: app/dist
 
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

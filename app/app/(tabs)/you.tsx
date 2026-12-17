@@ -149,7 +149,22 @@ export default function You() {
         <Button title="Sync now" kind="secondary" icon="sync" onPress={() => syncNow()} loading={sync.status === 'syncing'} disabled={isDemo} />
       </Card>
 
-      {!isDemo ? <Button title="Sign out" kind="ghost" onPress={() => setSignOut(true)} /> : null}
+      {!isDemo ? (
+        <>
+          <SectionTitle title="Account" />
+          <Card style={{ padding: 0, gap: 0 }}>
+            <Pressable onPress={() => router.push('/password')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
+              <Icon name="lock" size={18} color={C.textDim} />
+              <View style={{ flex: 1 }}>
+                <Text style={T.body}>Password</Text>
+                <Text style={T.small}>Set or change the password you sign in with</Text>
+              </View>
+              <Icon name="right" size={14} color={C.textFaint} />
+            </Pressable>
+          </Card>
+          <Button title="Sign out" kind="ghost" onPress={() => setSignOut(true)} />
+        </>
+      ) : null}
 
       <ActionSheet
         visible={restOpen}
