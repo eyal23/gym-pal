@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { Icon } from '@/components/Icon';
+import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
+import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
+import { isDemo } from '@/lib/demo';
+import { ago, clock, timeOfDay } from '@/lib/format';
+import { saveProfile } from '@/lib/repo';
+import { updateSettings, useSettings } from '@/lib/settings';
+import { supabase } from '@/lib/supabase';
+import { syncNow, useSyncState } from '@/lib/sync';
+import { C, R, S, T } from '@/lib/theme';
+import { useSession } from '@/lib/useSession';
+
+const REST = [60, 90, 120, 150, 180, 240];
+
+export default function You() {
+  const { session } = useSession();
+  const settings = useSettings();
+  const sync = useSyncState();
+  const v = useDbVersion();
+  const [pending, setPending] = useState(0);
+  const [restOpen, setRestOpen] = useState(false);
+  const [signOut, setSignOut] = useState(false);
+
+  useEffect(() => {
+    dirtyCount().then(setPending);
+  }, [v, sync.status]);
+
+  const { data: profile } = useQuery(async (db) =>
+    db.getFirstAsync<{ goal: string; days_per_week: number | null; preferred_split: string | null; notes_for_claude: string | null }>(
+      'SELECT goal, days_per_week, preferred_split, notes_for_claude FROM profile WHERE deleted_at IS NULL LIMIT 1'
+    )
+  );
+  const [goal, setGoal] = useState('');
+  const [days, setDays] = useState<number | null>(null);
+  const [split, setSplit] = useState('');
+  const [notes, setNotes] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (profile === undefined || dirty) return;
+    setGoal(profile?.goal ?? 'strength');
+    setDays(profile?.days_per_week ?? null);
+    setSplit(profile?.preferred_split ?? '');
+    setNotes(profile?.notes_for_claude ?? '');
+  }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save() {
+    await saveProfile({ goal: goal.trim() || 'strength', days_per_week: days, preferred_split: split.trim() || null, notes_for_claude: notes.trim() || null });
+    setDirty(false);
+  }
+
+  const syncLabel =
+    sync.status === 'syncing'
+      ? 'Syncing…'
+      : sync.status === 'offline'
+        ? 'Offline. Changes are saved on the phone.'
+        : sync.status === 'error'
+          ? 'Sync problem'
+          : sync.lastSyncedAt
+            ? `Synced ${ago(sync.lastSyncedAt)} at ${timeOfDay(sync.lastSyncedAt)}`
+            : 'Not synced yet';
+
+  return (
+    <Screen title="You" subtitle={session?.user.email ?? ''}>
+      <SectionTitle title="For Claude" />
+      <Card>
+        <Text style={T.dim}>Claude reads this when it plans your sessions and routines.</Text>
+        <Field label="Goal" value={goal} onChangeText={(t) => (setGoal(t), setDirty(true))} placeholder="strength" />
+        <View style={{ gap: 6 }}>
+          <Text style={T.label}>Days per week</Text>
+          <Row gap={6}>
+            {[2, 3, 4, 5, 6].map((d) => (
+              <Pressable
+                key={d}
+                onPress={() => (setDays(days === d ? null : d), setDirty(true))}
+                style={{ flex: 1, height: 44, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: days === d ? C.volt : C.surface2 }}>
+                <Text style={{ color: days === d ? C.voltInk : C.text, fontWeight: '800', fontSize: 16 }}>{d}</Text>
+              </Pressable>
+            ))}
+          </Row>
+        </View>
+        <Field label="Preferred split" value={split} onChangeText={(t) => (setSplit(t), setDirty(true))} placeholder="e.g. full body, upper/lower" />
+        <Field
+          label="Notes for Claude"
+          value={notes}
+          onChangeText={(t) => (setNotes(t), setDirty(true))}
+          placeholder="Injuries, equipment you don't have, what you enjoy…"
+          multiline
+        />
+        <Button title={dirty ? 'Save' : 'Saved'} kind={dirty ? 'primary' : 'secondary'} onPress={save} disabled={!dirty} />
+      </Card>
+
+      <SectionTitle title="Workout" />
+      <Card style={{ padding: 0, gap: 0 }}>
+        <Pressable onPress={() => setRestOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
+          <Icon name="timer" size={18} color={C.textDim} />
+          <Text style={[T.body, { flex: 1 }]}>Default rest timer</Text>
+          <Text style={[T.dim, T.num]}>{clock(settings.defaultRestSeconds)}</Text>
+          <Icon name="right" size={14} color={C.textFaint} />
+        </Pressable>
+      </Card>
+      <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>Used when an exercise has no rest time of its own. Weights are in kg.</Text>
+
+      <SectionTitle title="Sync" />
+      <Card>
+        <Row>
+          <Icon name={sync.status === 'offline' || sync.status === 'error' ? 'cloudOff' : 'cloud'} size={20} color={sync.status === 'error' ? C.danger : C.volt} />
+          <View style={{ flex: 1 }}>
+            <Text style={T.body}>{isDemo ? 'Demo mode, sync is off' : syncLabel}</Text>
+            <Text style={T.small}>{pending ? `${pending} changes waiting to upload` : 'Everything is uploaded'}</Text>
+          </View>
+        </Row>
+        {sync.status === 'error' && sync.error ? <Text style={[T.small, { color: C.danger }]}>{sync.error}</Text> : null}
+        <Button title="Sync now" kind="secondary" icon="sync" onPress={() => syncNow()} loading={sync.status === 'syncing'} disabled={isDemo} />
+      </Card>
+
+      {!isDemo ? <Button title="Sign out" kind="ghost" onPress={() => setSignOut(true)} /> : null}
+
+      <ActionSheet
+        visible={restOpen}
+        title="Default rest"
+        onClose={() => setRestOpen(false)}
+        actions={REST.map((s) => ({ label: clock(s), active: settings.defaultRestSeconds === s, onPress: () => updateSettings({ defaultRestSeconds: s }) }))}
+      />
+      <Confirm
+        visible={signOut}
+        title="Sign out?"
+        body={pending ? `${pending} changes haven't uploaded yet and will be lost. Sync first if you can.` : 'The copy on this phone is removed. It downloads again when you sign in.'}
+        confirmLabel="Sign out"
+        destructive
+        onCancel={() => setSignOut(false)}
+        onConfirm={async () => {
+          setSignOut(false);
+          await syncNow();
+          await wipeLocal();
+          await supabase.auth.signOut();
+        }}
+      />
+    </Screen>
+  );
+}

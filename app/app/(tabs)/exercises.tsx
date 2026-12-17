@@ -1,54 +1,27 @@
-import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text, View } from '@/components/Themed';
-import { supabase } from '@/lib/supabase';
-import type { Exercise } from '@/lib/types';
+import { ExerciseList } from '@/components/ExerciseList';
+import { Icon } from '@/components/Icon';
+import { Row } from '@/components/ui';
+import { C, S, T } from '@/lib/theme';
 
-// Reads straight from Supabase for now, as an end-to-end check of auth + RLS.
-// Once the sync layer is in, this reads the local copy instead.
-export default function ExercisesScreen() {
-  const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase
-      .from('exercises')
-      .select('*')
-      .is('deleted_at', null)
-      .eq('archived', false)
-      .order('name')
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
-        else setExercises((data ?? []) as Exercise[]);
-      });
-  }, []);
-
-  if (error) {
-    return (
-      <View style={styles.center}>
-        <Text>{error}</Text>
-      </View>
-    );
-  }
-
+export default function Exercises() {
+  const insets = useSafeAreaInsets();
   return (
-    <FlatList
-      data={exercises}
-      keyExtractor={(e) => e.id}
-      renderItem={({ item }) => (
-        <View style={styles.row}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.muscle}>{item.primary_muscle.replace('_', ' ')}</Text>
-        </View>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + S.md }}>
+      <ExerciseList
+        onPress={(e) => router.push(`/exercise/${e.id}`)}
+        header={
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <Text style={T.hero}>Exercises</Text>
+            <Pressable onPress={() => router.push('/exercise/edit')} hitSlop={10} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.volt, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="plus" size={18} color={C.voltInk} />
+            </Pressable>
+          </Row>
+        }
+      />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  row: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#8884' },
-  name: { fontSize: 16 },
-  muscle: { fontSize: 13, opacity: 0.6, marginTop: 2 },
-});
