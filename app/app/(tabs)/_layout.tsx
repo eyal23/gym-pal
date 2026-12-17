@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { C } from '@/lib/theme';
@@ -11,13 +12,17 @@ function tabIcon(name: IconName) {
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  // On the web the default tab bar is too short once the iPhone home-bar space is added, which
+  // clipped the labels. Give it a fixed content height plus that space.
+  const webBar = Platform.OS === 'web' ? { height: 64 + insets.bottom, paddingTop: 4, paddingBottom: insets.bottom + 4 } : null;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: C.volt,
         tabBarInactiveTintColor: C.textFaint,
-        tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.border, borderTopWidth: StyleSheet.hairlineWidth },
+        tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.border, borderTopWidth: StyleSheet.hairlineWidth, ...webBar },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         sceneStyle: { backgroundColor: C.bg },
       }}>

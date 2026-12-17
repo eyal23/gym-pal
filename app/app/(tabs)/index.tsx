@@ -157,7 +157,7 @@ export default function Today() {
           <Empty
             icon="list"
             title="No routines yet"
-            body="Build one yourself, save a past workout as a routine, or ask Claude to write your program."
+            body="Build one yourself, save a past workout as a routine, or tap Generate workout to have Gemini plan one."
             action={<Button title="New routine" small onPress={() => router.push('/routine/edit')} />}
           />
         </Card>

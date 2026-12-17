@@ -111,6 +111,16 @@ export const C: Palette = { ...THEMES[currentId].colors };
 // Colours for superset rails, picked by group number.
 export const SUPERSET_COLORS: string[] = [...THEMES[currentId].supersets];
 
+// Web: paint the page itself (behind the app, under the iPhone status bar and home bar) and the
+// browser's theme colour to match, so no white or grey strips show around the app.
+function paintPage() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.style.backgroundColor = C.bg;
+  if (document.body) document.body.style.backgroundColor = C.bg;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.bg);
+}
+paintPage();
+
 export const R = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
@@ -153,6 +163,7 @@ export function applyTheme(id: ThemeId) {
     localStorage.setItem(STORE_KEY, id);
   } catch {}
   version++;
+  paintPage();
   listeners.forEach((l) => l());
 }
 
