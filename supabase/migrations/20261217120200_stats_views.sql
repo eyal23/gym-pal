@@ -81,8 +81,10 @@ select
   round(avg(rpe), 1)                         as avg_rpe,
   string_agg(
     concat_ws(' ',
-      case when uses_bodyweight then 'BW' || coalesce(case when weight_kg >= 0 then '+' else '' end || trim_scale(weight_kg) || 'kg', '')
+      case when uses_bodyweight then 'BW' || coalesce(case when weight_kg > 0 then '+' else '' end
+                                                       || trim_scale(nullif(weight_kg, 0)) || 'kg', '')
                                        || coalesce('×' || reps, '')
+           when coalesce(weight_kg, 0) = 0 and reps is not null then reps || ' reps'
            when weight_kg is not null or reps is not null
                 then coalesce(trim_scale(weight_kg) || 'kg', '') || coalesce('×' || reps, '') end,
       case when metres is not null then trim_scale(metres) || 'm' end,

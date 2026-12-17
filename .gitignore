@@ -4,3 +4,5 @@ node_modules/
 import.sql
 supabase/.temp/
 .DS_Store
+*.csv
+!scripts/strong-import/fixtures/*.csv

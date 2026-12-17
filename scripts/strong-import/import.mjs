@@ -24,6 +24,11 @@ export const EXERCISE_NS = '6f1c1c39-7a37-4d2b-9a55-0b8b4a3f2d10';
 // Separate namespace for imported rows.
 const IMPORT_NS = 'b0d7c1e4-2a8f-4f3e-9c61-5e2d7a9b8c13';
 
+// Strong names that differ from our built-in names.
+const STRONG_ALIASES = { 'tuck front': 'Tuck Front Lever' };
+// Weight on these is assistance, stored as negative load.
+const ASSISTED = /assisted|(pull|chin)[ -]?up \(band\)/i;
+
 const LBS_TO_KG = 0.45359237;
 const MILES_TO_M = 1609.344;
 
@@ -179,7 +184,8 @@ export function convert(csvText, opts) {
       workouts.set(key, w);
     }
     const exName = get(c.exercise);
-    let exId = builtinByName.get(exName.toLowerCase());
+    const alias = STRONG_ALIASES[exName.toLowerCase()];
+    let exId = builtinByName.get((alias ?? exName).toLowerCase());
     if (!exId) {
       const lk = exName.toLowerCase();
       if (!customs.has(lk)) customs.set(lk, { id: uuidv5(`${opts.userId}|exercise|${lk}`, IMPORT_NS), name: exName });
@@ -205,7 +211,7 @@ export function convert(csvText, opts) {
     let weight = num(get(c.weight));
     if (weight === 0 && reps == null) weight = null;
     if (weight != null) weight = round2(weight * toKg);
-    if (weight != null && /assisted/i.test(exName)) weight = -Math.abs(weight); // assistance = negative load
+    if (weight && ASSISTED.test(exName)) weight = -Math.abs(weight); // assistance = negative load
     const dist = num(get(c.distance));
     const rpe = num(get(c.rpe));
     const position = we.sets.length + 1;
