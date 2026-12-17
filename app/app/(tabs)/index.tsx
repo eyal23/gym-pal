@@ -108,9 +108,9 @@ export default function Today() {
 
       {!next && data ? (
         <Card style={{ alignItems: 'flex-start' }}>
-          <ClaudeBadge label="Claude" />
+          <ClaudeBadge label="Gemini" />
           <Text style={T.heading}>No session planned</Text>
-          <Text style={T.dim}>Let Claude plan your next session from your history. It shows up here with targets for every set.</Text>
+          <Text style={T.dim}>Let Gemini plan your next session from your history. It shows up here with targets for every set.</Text>
           <Button title="Generate workout" kind="claude" icon="sparkles" onPress={() => router.push('/generate')} />
         </Card>
       ) : null}
@@ -131,7 +131,7 @@ export default function Today() {
                     {p.lines.map((l) => l.name.replace(/ \(.*\)$/, '')).join(', ')}
                   </Text>
                 </View>
-                {p.created_by === 'claude' ? <Icon name="sparkles" size={14} color={C.claude} /> : null}
+                {p.created_by !== 'user' ? <Icon name="sparkles" size={14} color={C.claude} /> : null}
                 <Icon name="right" size={14} color={C.textFaint} />
               </Pressable>
             ))}
@@ -198,7 +198,7 @@ function NextUp({ plan, onStart, activeExists }: { plan: Plan; onStart: () => vo
     <View style={styles.nextCard}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={[T.label, { color: C.claude }]}>{overdue ? `Planned for ${dayLabel(plan.planned_date)}` : `Next up · ${dayLabel(plan.planned_date)}`}</Text>
-        {plan.created_by === 'claude' ? <ClaudeBadge /> : <Badge label="Planned" />}
+        {plan.created_by !== 'user' ? <ClaudeBadge by={plan.created_by} /> : <Badge label="Planned" />}
       </Row>
       <Pressable onPress={() => router.push(`/plan/${plan.id}`)}>
         <Text style={[T.title, { fontSize: 26 }]}>{plan.name}</Text>

@@ -179,7 +179,8 @@ export function Badge({ label, color = C.volt, bg, icon }: { label: string; colo
   );
 }
 
-export function ClaudeBadge({ label = 'Planned by Claude' }: { label?: string }) {
+export function ClaudeBadge({ label, by = 'claude' }: { label?: string; by?: string }) {
+  label ??= by === 'gemini' ? 'Planned by Gemini' : 'Planned by Claude';
   return <Badge label={label} color={C.claude} bg={C.claudeSoft} icon="sparkles" />;
 }
 

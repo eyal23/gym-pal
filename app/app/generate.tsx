@@ -1,4 +1,4 @@
-// "Generate workout": Claude plans the next session from the user's history.
+// "Generate workout": Gemini plans the next session from the user's history.
 // Default needs no input; an optional note adds what they want today. No chat.
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, ClaudeBadge, Field, Row } from '@/components/ui';
-import { ClaudeError, generateWorkout, useClaudeKey } from '@/lib/claude';
+import { AiError, generateWorkout, useAiKey } from '@/lib/ai';
 import { localDate } from '@/lib/format';
 import { syncNow } from '@/lib/sync';
 import { C, R, S, T, sheet } from '@/lib/theme';
@@ -14,7 +14,7 @@ import { C, R, S, T, sheet } from '@/lib/theme';
 const IDEAS = ['Only 40 minutes today', 'Go heavy', 'Gym is busy, no barbells', 'Shoulder is sore, go easy on pressing', 'Focus on arms'];
 
 export default function GenerateScreen() {
-  const { last4, loading } = useClaudeKey();
+  const { last4, loading } = useAiKey();
   const [note, setNote] = useState('');
   const [when, setWhen] = useState<'today' | 'tomorrow'>('today');
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export default function GenerateScreen() {
       await syncNow();
       router.replace(`/plan/${r.planned_session_id}`);
     } catch (e) {
-      setError(e instanceof ClaudeError ? { message: e.message, code: e.code } : { message: 'Something went wrong. Try again.' });
+      setError(e instanceof AiError ? { message: e.message, code: e.code } : { message: 'Something went wrong. Try again.' });
       setBusy(false);
     }
   }
@@ -40,22 +40,22 @@ export default function GenerateScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ gap: S.sm }}>
-        <ClaudeBadge label="Claude" />
+        <ClaudeBadge label="Gemini" />
         <Text style={T.title}>Generate workout</Text>
         <Text style={T.dim}>
-          Claude looks at your last 8 weeks, your records and the muscles you've trained this week, then plans your next session with targets for every set.
+          Gemini looks at your last 8 weeks, your records and the muscles you've trained this week, then plans your next session with targets for every set.
         </Text>
       </View>
 
       {!loading && !last4 ? (
-        <Card onPress={() => router.push('/claude-key')} style={styles.banner}>
+        <Card onPress={() => router.push('/ai-key')} style={styles.banner}>
           <Row gap={S.md}>
             <View style={styles.bannerIcon}>
               <Icon name="sparkles" size={18} color={C.claude} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={T.body}>Connect your Claude first</Text>
-              <Text style={T.small}>Takes about 2 minutes. You use your own Anthropic key, so it's billed to you, a few cents per workout.</Text>
+              <Text style={T.body}>Add your free Gemini key first</Text>
+              <Text style={T.small}>Takes about a minute with any Google account. Free, no card needed.</Text>
             </View>
             <Icon name="right" size={14} color={C.textFaint} />
           </Row>
@@ -72,7 +72,7 @@ export default function GenerateScreen() {
           label="Anything for this one? (optional)"
           value={note}
           onChangeText={setNote}
-          placeholder="Leave empty and Claude picks what's next"
+          placeholder="Leave empty and Gemini picks what's next"
           multiline
           maxLength={1000}
         />
@@ -87,13 +87,13 @@ export default function GenerateScreen() {
         <Card style={{ borderColor: C.danger, borderWidth: 1 }}>
           <Text style={[T.body, { color: C.danger }]}>{error.message}</Text>
           {error.code === 'no_key' || error.code === 'bad_key' ? (
-            <Button title="Set up Claude key" kind="secondary" small onPress={() => router.push('/claude-key')} />
+            <Button title="Set up Gemini key" kind="secondary" small onPress={() => router.push('/ai-key')} />
           ) : null}
         </Card>
       ) : null}
 
       <Button
-        title={busy ? 'Claude is planning…' : 'Generate'}
+        title={busy ? 'Gemini is planning…' : 'Generate'}
         kind="claude"
         icon="sparkles"
         onPress={go}

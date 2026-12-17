@@ -1,14 +1,13 @@
-// generate-workout: the app's "Generate workout" button and its Claude key settings.
+// generate-workout: the app's "Generate workout" button and its AI key settings.
 //
 // Every call needs the user's Supabase session (Authorization: Bearer <access token>).
 // Body: { action: "save_key", key } | { action: "delete_key" } | { action: "generate", note?, date? }
 //
-// Each user brings their own Anthropic API key. It is stored in Supabase Vault through
-// service-role-only SQL functions and never sent back to the phone.
-import Anthropic from "npm:@anthropic-ai/sdk@^1";
+// Each user brings their own free Google Gemini API key (Google AI Studio). It is stored in
+// Supabase Vault through service-role-only SQL functions and never sent back to the phone.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "claude-opus-5-5";
+const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -41,7 +40,7 @@ Deno.serve(async (req) => {
     switch (body?.action) {
       case "save_key": return await saveKey(admin, userId, String(body.key ?? "").trim());
       case "delete_key": {
-        const { error } = await admin.rpc("delete_anthropic_key", { p_user: userId });
+        const { error } = await admin.rpc("delete_ai_key", { p_user: userId });
         if (error) throw error;
         return reply(200, { ok: true });
       }
@@ -58,20 +57,95 @@ Deno.serve(async (req) => {
 // Key
 // ---------------------------------------------------------------------------
 async function saveKey(admin: SupabaseClient, userId: string, key: string) {
-  if (!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(key)) {
-    return reply(400, { error: "That doesn't look like an Anthropic API key. It starts with sk-ant-." });
+  if (!/^AIza[0-9A-Za-z_\-]{30,}$/.test(key)) {
+    return reply(400, { error: "That doesn't look like a Gemini API key. It starts with AIza." });
   }
-  try {
-    await new Anthropic({ apiKey: key }).models.list({ limit: 1 });
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return reply(400, { error: "Anthropic says this key isn't valid. Check you copied all of it." });
-    if (e instanceof Anthropic.PermissionDeniedError) return reply(400, { error: "This key doesn't have permission to use Claude." });
-    if (e instanceof Anthropic.APIError) return reply(502, { error: "Couldn't reach Anthropic to check the key. Try again." });
-    throw e;
-  }
-  const { data, error } = await admin.rpc("set_anthropic_key", { p_user: userId, p_key: key });
+  const r = await geminiModels(key);
+  if (!r.ok) return reply(r.status === 502 ? 502 : 400, { error: r.error });
+  if (!pickModels(r.models).length) return reply(400, { error: "This key can't use any Gemini text model. Make a new key in Google AI Studio." });
+  const { data, error } = await admin.rpc("set_ai_key", { p_user: userId, p_key: key });
   if (error) throw error;
   return reply(200, { ok: true, last4: data });
+}
+
+// ---------------------------------------------------------------------------
+// Gemini
+// ---------------------------------------------------------------------------
+type GeminiModel = { name: string; supportedGenerationMethods?: string[] };
+
+async function geminiModels(key: string): Promise<{ ok: true; models: GeminiModel[] } | { ok: false; status: number; error: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${GEMINI}/models?pageSize=200`, { headers: { "x-goog-api-key": key } });
+  } catch {
+    return { ok: false, status: 502, error: "Couldn't reach Google to check the key. Try again." };
+  }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = String(j?.error?.message ?? "");
+    if (res.status === 400 || res.status === 401 || res.status === 403 || /API key/i.test(msg)) {
+      return { ok: false, status: 400, error: "Google says this key isn't valid. Check you copied all of it." };
+    }
+    return { ok: false, status: 502, error: "Couldn't check the key with Google. Try again." };
+  }
+  return { ok: true, models: j.models ?? [] };
+}
+
+// Best free text models first. Google renames and retires models often, so this ranks whatever the
+// key can see instead of hard-coding one name: newest version first, Flash before Lite, no
+// image/audio/tts/live/embedding variants. Pro models are paid-only on the free tier.
+export function pickModels(models: GeminiModel[]): string[] {
+  const ids = models
+    .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+    .map((m) => m.name.replace(/^models\//, ""))
+    .filter((id) => /^gemini-/.test(id))
+    .filter((id) => !/(image|tts|audio|live|embed|robotics|transcribe|computer|banana|omni|exp|pro|-\d{3}$)/.test(id));
+  const version = (id: string) => Number(id.match(/^gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+  const rank = (id: string) => (id.includes("lite") ? 1 : 0) + (id.includes("preview") ? 0.5 : 0);
+  const sorted = ids.sort((a, b) => version(b) - version(a) || rank(a) - rank(b) || a.length - b.length);
+  return sorted;
+}
+
+type GenResult = { ok: true; text: string; model: string } | { ok: false; status: number; error: string; code?: string };
+
+async function callGemini(key: string, model: string, system: string, user: string, schema: object, legacy = false): Promise<GenResult> {
+  const generationConfig = legacy
+    ? { responseMimeType: "application/json", responseJsonSchema: schema }
+    : { responseFormat: { text: { mimeType: "application/json", schema } } };
+  let res: Response;
+  try {
+    res = await fetch(`${GEMINI}/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig,
+      }),
+    });
+  } catch {
+    return { ok: false, status: 502, error: "Couldn't reach Google. Try again." };
+  }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = String(j?.error?.message ?? "");
+    if (res.status === 400 && !legacy && /unknown name|cannot find field|responseFormat/i.test(msg)) {
+      return callGemini(key, model, system, user, schema, true);
+    }
+    if (res.status === 429) return { ok: false, status: 429, error: "You've hit Gemini's free limit for now. Try again later, or tomorrow.", code: "quota" };
+    if (res.status === 404) return { ok: false, status: 404, error: "Model not available." , code: "model" };
+    if (res.status === 400 && /API key/i.test(msg)) return { ok: false, status: 400, error: "Your Gemini key stopped working. Add it again in You > AI key.", code: "bad_key" };
+    if (res.status === 403) return { ok: false, status: 400, error: "Your Gemini key isn't allowed to do this. Make a new key in Google AI Studio.", code: "bad_key" };
+    console.error(model, res.status, msg);
+    return { ok: false, status: 502, error: "Gemini couldn't answer right now. Try again.", code: "upstream" };
+  }
+  const cand = j?.candidates?.[0];
+  if (!cand || j?.promptFeedback?.blockReason || cand.finishReason === "SAFETY" || cand.finishReason === "PROHIBITED_CONTENT") {
+    return { ok: false, status: 422, error: "Gemini declined to plan this. Try a different note." };
+  }
+  if (cand.finishReason === "MAX_TOKENS") return { ok: false, status: 502, error: "Gemini's answer was cut off. Try again." };
+  const text = (cand.content?.parts ?? []).filter((p: any) => typeof p.text === "string" && !p.thought).map((p: any) => p.text).join("");
+  return { ok: true, text, model };
 }
 
 // ---------------------------------------------------------------------------
@@ -130,9 +204,9 @@ How to plan:
 - reasoning: 2-3 short sentences addressed to the lifter, plain words, no lists.`;
 
 async function generate(admin: SupabaseClient, db: SupabaseClient, userId: string, body: any) {
-  const { data: apiKey, error: keyErr } = await admin.rpc("get_anthropic_key", { p_user: userId });
+  const { data: apiKey, error: keyErr } = await admin.rpc("get_ai_key", { p_user: userId });
   if (keyErr) throw keyErr;
-  if (!apiKey) return reply(400, { error: "Add your Claude API key first.", code: "no_key" });
+  if (!apiKey) return reply(400, { error: "Add your free Gemini key first.", code: "no_key" });
 
   const note = typeof body.note === "string" ? body.note.slice(0, 1000).trim() : "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") ? body.date : new Date().toISOString().slice(0, 10);
@@ -143,7 +217,7 @@ async function generate(admin: SupabaseClient, db: SupabaseClient, userId: strin
     db.from("exercise_history").select("exercise_id, exercise_name, workout_name, workout_date, sets_summary, avg_rpe")
       .gte("workout_date", since).order("started_at", { ascending: false }).limit(400),
     db.from("weekly_muscle_volume").select("week_start, muscle, sets").gte("week_start", since).order("week_start"),
-    db.from("exercises").select("id, name, primary_muscle, secondary_muscles, equipment, user_id").is("deleted_at", null).order("name"),
+    db.from("exercises").select("id, name, primary_muscle, secondary_muscles, equipment, user_id").is("deleted_at", null).eq("archived", false).order("name"),
     db.from("planned_sessions").select("planned_date, name").eq("status", "planned").is("deleted_at", null).gte("planned_date", date),
   ]);
   for (const r of [profile, history, volume, exercises, upcoming]) if (r.error) throw r.error;
@@ -190,43 +264,30 @@ async function generate(admin: SupabaseClient, db: SupabaseClient, userId: strin
     ? `Plan my next session. Today I want: ${note}`
     : "Plan my next session.";
 
-  const client = new Anthropic({ apiKey, maxRetries: 1 });
-  let msg;
-  try {
-    msg = await client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN_SCHEMA } },
-      system: SYSTEM,
-      messages: [{ role: "user", content: `${context}\n\n${ask}` }],
-    }).finalMessage();
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return reply(400, { error: "Your Claude key stopped working. Add it again in You > Claude key.", code: "bad_key" });
-    if (e instanceof Anthropic.PermissionDeniedError) return reply(400, { error: "Your Claude key isn't allowed to use this model.", code: "bad_key" });
-    if (e instanceof Anthropic.RateLimitError) return reply(429, { error: "Anthropic is rate limiting your key. Try again in a minute." });
-    if (e instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(e.message)) {
-      return reply(402, { error: "Your Anthropic account is out of credit. Add some in the Anthropic console.", code: "no_credit" });
-    }
-    if (e instanceof Anthropic.APIError) { console.error(e); return reply(502, { error: "Claude couldn't answer right now. Try again." }); }
-    throw e;
-  }
+  const listed = await geminiModels(apiKey);
+  if (!listed.ok) return reply(listed.status, { error: listed.error, code: listed.status === 400 ? "bad_key" : undefined });
+  const candidates = pickModels(listed.models).slice(0, 4);
+  if (!candidates.length) return reply(400, { error: "Your key can't use any Gemini text model.", code: "bad_key" });
 
-  if (msg.stop_reason === "refusal") return reply(422, { error: "Claude declined to plan this. Try a different note." });
-  if (msg.stop_reason === "max_tokens") return reply(502, { error: "Claude's answer was cut off. Try again." });
-  const text = msg.content.find((b: any) => b.type === "text") as any;
+  // Try the best model first; on a free-tier limit or a retired model, step down to the next one.
+  let result: GenResult = { ok: false, status: 502, error: "Gemini couldn't answer right now. Try again." };
+  for (const model of candidates) {
+    result = await callGemini(apiKey, model, SYSTEM, `${context}\n\n${ask}`, PLAN_SCHEMA);
+    if (result.ok || !["quota", "model", "upstream"].includes(result.code ?? "")) break;
+  }
+  if (!result.ok) return reply(result.status, { error: result.error, code: result.code });
+
   let plan: any;
-  try { plan = JSON.parse(text?.text ?? ""); } catch { return reply(502, { error: "Claude's answer couldn't be read. Try again." }); }
+  try { plan = JSON.parse(result.text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { return reply(502, { error: "Gemini's answer couldn't be read. Try again." }); }
 
   const items = (plan.exercises ?? []).filter((x: any) => byShort.has(x.exercise) && x.sets?.length);
-  if (!items.length) return reply(502, { error: "Claude's plan had no usable exercises. Try again." });
+  if (!items.length) return reply(502, { error: "Gemini's plan had no usable exercises. Try again." });
 
   // Write as the user (RLS applies). Ids are made here so the three inserts link up.
   const sessionId = crypto.randomUUID();
   const { error: sErr } = await db.from("planned_sessions").insert({
     id: sessionId, user_id: userId, planned_date: date, name: String(plan.name).slice(0, 80) || "Workout",
-    created_by: "claude", reasoning: plan.reasoning ?? null,
+    created_by: "gemini", reasoning: plan.reasoning ?? null,
   });
   if (sErr) throw sErr;
   const exRows: any[] = [];
@@ -256,5 +317,5 @@ async function generate(admin: SupabaseClient, db: SupabaseClient, userId: strin
   const { error: tErr } = await db.from("planned_sets").insert(setRows);
   if (tErr) { await db.from("planned_sessions").delete().eq("id", sessionId); throw tErr; }
 
-  return reply(200, { ok: true, planned_session_id: sessionId, name: plan.name });
+  return reply(200, { ok: true, planned_session_id: sessionId, name: plan.name, model: result.model });
 }

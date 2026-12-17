@@ -47,7 +47,7 @@ export default function PlanDetail() {
           <Text style={[T.label, { color: C.claude }]}>{dayLabel(p.planned_date)}</Text>
           <Text style={[T.hero, { fontSize: 30 }]}>{p.name}</Text>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {p.created_by === 'claude' ? <ClaudeBadge /> : null}
+            {p.created_by !== 'user' ? <ClaudeBadge by={p.created_by} /> : null}
             <Badge label={STATUS[p.status] ?? p.status} color={p.status === 'done' ? C.volt : C.textDim} />
             {p.routine_name ? <Badge label={`From ${p.routine_name}`} color={C.textDim} /> : null}
           </Row>

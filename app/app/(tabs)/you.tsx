@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { ThemePicker, themeBlurb } from '@/components/ThemePicker';
 import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
-import { useClaudeKey } from '@/lib/claude';
+import { useAiKey } from '@/lib/ai';
 import { isDemo } from '@/lib/demo';
 import { ago, clock, timeOfDay } from '@/lib/format';
 import { saveProfile } from '@/lib/repo';
@@ -26,7 +26,7 @@ export default function You() {
   const [pending, setPending] = useState(0);
   const [restOpen, setRestOpen] = useState(false);
   const [signOut, setSignOut] = useState(false);
-  const claudeKey = useClaudeKey();
+  const aiKey = useAiKey();
 
   useEffect(() => {
     dirtyCount().then(setPending);
@@ -100,13 +100,13 @@ export default function You() {
       <ThemePicker />
       <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>{themeBlurb()} Saved on this phone.</Text>
 
-      <SectionTitle title="Claude" />
+      <SectionTitle title="Generate workout" />
       <Card style={{ padding: 0, gap: 0 }}>
-        <Pressable onPress={() => router.push('/claude-key')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
+        <Pressable onPress={() => router.push('/ai-key')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
           <Icon name="sparkles" size={18} color={C.claude} />
           <View style={{ flex: 1 }}>
-            <Text style={T.body}>Claude API key</Text>
-            <Text style={T.small}>{claudeKey.last4 ? `Connected, key ending in …${claudeKey.last4}` : claudeKey.loading ? 'Checking…' : 'Not set up. Needed for Generate workout'}</Text>
+            <Text style={T.body}>Gemini key</Text>
+            <Text style={T.small}>{aiKey.last4 ? `Connected, key ending in …${aiKey.last4}` : aiKey.loading ? 'Checking…' : 'Not set up. Free, needed for Generate workout'}</Text>
           </View>
           <Icon name="right" size={14} color={C.textFaint} />
         </Pressable>

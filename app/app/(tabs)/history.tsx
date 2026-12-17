@@ -95,7 +95,7 @@ export default function History() {
                 </View>
               ) : null}
             </Row>
-            {w.plan_by === 'claude' ? <ClaudeBadge /> : null}
+            {w.plan_by && w.plan_by !== 'user' ? <ClaudeBadge by={w.plan_by} /> : null}
             <View style={{ gap: 3 }}>
               {w.lines.slice(0, 4).map((l, i) => (
                 <Text key={i} style={[T.dim, { fontSize: 13 }]} numberOfLines={1}>

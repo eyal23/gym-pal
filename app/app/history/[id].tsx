@@ -77,7 +77,7 @@ export default function WorkoutDetail() {
             {duration(w.started_at, w.finished_at) ? ` · ${duration(w.started_at, w.finished_at)}` : ''}
             {w.imported_from === 'strong' ? ' · imported from Strong' : ''}
           </Text>
-          {w.plan_by === 'claude' ? <ClaudeBadge /> : null}
+          {w.plan_by && w.plan_by !== 'user' ? <ClaudeBadge by={w.plan_by} /> : null}
           {w.notes ? <Text style={[T.body, { color: C.textDim, marginTop: 4 }]}>{w.notes}</Text> : null}
         </View>
         <Card>

@@ -1,4 +1,4 @@
-// Bring-your-own Claude key: a short guide, a paste box that checks the key, and key status.
+// Bring-your-own free Gemini key: a short guide, a paste box that checks the key, and key status.
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,18 +6,18 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Card, ClaudeBadge, Confirm, Field, Row } from '@/components/ui';
-import { BILLING_URL, ClaudeError, deleteClaudeKey, KEYS_URL, saveClaudeKey, setKeyStatus, useClaudeKey } from '@/lib/claude';
+import { AiError, deleteAiKey, KEYS_URL, saveAiKey, setKeyStatus, useAiKey } from '@/lib/ai';
 import { C, R, S, T, sheet } from '@/lib/theme';
 
 const STEPS = [
-  { title: 'Open the Claude Console', body: 'Sign in, or make a free account. It is separate from the Claude chat app.' },
-  { title: 'Add a little credit', body: 'Under Billing, add a small amount, for example $5. Each generated workout costs a few cents.' },
-  { title: 'Create a key', body: 'Under API keys, tap "Create key", name it "Gym Pal" and copy it. It starts with sk-ant-.' },
-  { title: 'Paste it below', body: 'Gym Pal checks it with Anthropic and stores it encrypted on the server. It never stays on this phone.' },
+  { title: 'Open Google AI Studio', body: 'Sign in with any Google account. It is free and needs no card.' },
+  { title: 'Create a key', body: 'Tap "Create API key". If it asks, let it make a new project. The key starts with AIza.' },
+  { title: 'Copy it', body: 'Tap the copy button next to the key.' },
+  { title: 'Paste it below', body: 'Gym Pal checks it with Google and stores it encrypted on the server. It never stays on this phone.' },
 ];
 
-export default function ClaudeKeyScreen() {
-  const { last4, loading, offline } = useClaudeKey();
+export default function AiKeyScreen() {
+  const { last4, loading, offline } = useAiKey();
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,13 +29,13 @@ export default function ClaudeKeyScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await saveClaudeKey(key.trim());
+      const r = await saveAiKey(key.trim());
       setKeyStatus(r.last4);
       setKey('');
       setSaved(true);
       setReplacing(false);
     } catch (e) {
-      setError(e instanceof ClaudeError ? e.message : 'Something went wrong. Try again.');
+      setError(e instanceof AiError ? e.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
@@ -46,10 +46,10 @@ export default function ClaudeKeyScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ gap: S.sm }}>
-        <ClaudeBadge label="Your own Claude" />
-        <Text style={T.title}>Connect Claude</Text>
+        <ClaudeBadge label="Free with Gemini" />
+        <Text style={T.title}>Connect Gemini</Text>
         <Text style={T.dim}>
-          "Generate workout" uses Claude with your own Anthropic API key, so it runs on your account and you only pay for what you use.
+          "Generate workout" uses Google's Gemini with your own free key. Takes about a minute to set up, no payment needed.
         </Text>
       </View>
 
@@ -58,7 +58,7 @@ export default function ClaudeKeyScreen() {
           <Row>
             <Icon name="check" size={18} color={C.volt} />
             <View style={{ flex: 1 }}>
-              <Text style={T.body}>{saved ? 'Key checked and saved' : 'Claude is connected'}</Text>
+              <Text style={T.body}>{saved ? 'Key checked and saved' : 'Gemini is connected'}</Text>
               <Text style={[T.small, T.num]}>Key ending in …{last4}</Text>
             </View>
           </Row>
@@ -86,10 +86,7 @@ export default function ClaudeKeyScreen() {
                 </View>
               </Row>
             ))}
-            <Row>
-              <Button title="Open API keys" icon="link" kind="secondary" onPress={() => WebBrowser.openBrowserAsync(KEYS_URL)} style={{ flex: 1 }} />
-              <Button title="Billing" kind="ghost" onPress={() => WebBrowser.openBrowserAsync(BILLING_URL)} />
-            </Row>
+            <Button title="Open Google AI Studio" icon="link" kind="secondary" onPress={() => WebBrowser.openBrowserAsync(KEYS_URL)} />
           </Card>
 
           <Card>
@@ -97,7 +94,7 @@ export default function ClaudeKeyScreen() {
               label="Your API key"
               value={key}
               onChangeText={(t) => (setKey(t), setError(null))}
-              placeholder="sk-ant-…"
+              placeholder="AIza…"
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
@@ -105,7 +102,7 @@ export default function ClaudeKeyScreen() {
             />
             {error ? <Text style={[T.small, { color: C.danger }]}>{error}</Text> : null}
             {offline ? <Text style={[T.small, { color: C.warmup }]}>You seem to be offline. Connect to check and save the key.</Text> : null}
-            <Button title={busy ? 'Checking with Anthropic…' : 'Check and save'} kind="claude" onPress={save} loading={busy} disabled={!key.trim().startsWith('sk-ant-') || busy} />
+            <Button title={busy ? 'Checking with Google…' : 'Check and save'} kind="claude" onPress={save} loading={busy} disabled={!key.trim().startsWith('AIza') || busy} />
             {replacing ? <Button title="Cancel" kind="ghost" small onPress={() => setReplacing(false)} /> : null}
           </Card>
         </>
@@ -114,23 +111,23 @@ export default function ClaudeKeyScreen() {
       {loading ? <Text style={T.small}>Checking your key…</Text> : null}
 
       <Text style={[T.small, { color: C.textFaint }]}>
-        Usage is billed by Anthropic to your account. You can see it, set a spending limit, or delete the key any time in the Console.
+        Free keys have daily limits, which is plenty for a few workouts a day. On the free tier Google may use what's sent to improve its products. You can delete the key any time in AI Studio.
       </Text>
 
       <Confirm
         visible={confirmRemove}
         title="Remove your key?"
-        body="Generate workout stops working until you add a key again. The key itself still exists in your Anthropic account; delete it there too if you're done with it."
+        body="Generate workout stops working until you add a key again. The key itself still exists in Google AI Studio; delete it there too if you're done with it."
         confirmLabel="Remove"
         destructive
         onCancel={() => setConfirmRemove(false)}
         onConfirm={async () => {
           setConfirmRemove(false);
           try {
-            await deleteClaudeKey();
+            await deleteAiKey();
             setKeyStatus(null);
           } catch (e) {
-            setError(e instanceof ClaudeError ? e.message : 'Could not remove the key.');
+            setError(e instanceof AiError ? e.message : 'Could not remove the key.');
           }
         }}
       />

@@ -10,11 +10,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1
 do $$ begin
   if (select count(*) from public.ai_settings) <> 1 then raise exception 'FAIL: user sees other users key rows'; end if;
   raise notice 'ok: user sees only their own key status';
-  begin perform public.get_anthropic_key('00000000-0000-0000-0000-0000000000c1');
-        raise exception 'FAIL: app could call get_anthropic_key';
+  begin perform public.get_ai_key('00000000-0000-0000-0000-0000000000c1');
+        raise exception 'FAIL: app could call get_ai_key';
   exception when insufficient_privilege then raise notice 'ok (blocked): app cannot read a key'; end;
-  begin perform public.set_anthropic_key('00000000-0000-0000-0000-0000000000c1', 'x');
-        raise exception 'FAIL: app could call set_anthropic_key';
+  begin perform public.set_ai_key('00000000-0000-0000-0000-0000000000c1', 'x');
+        raise exception 'FAIL: app could call set_ai_key';
   exception when insufficient_privilege then raise notice 'ok (blocked): app cannot set a key directly'; end;
   begin insert into public.ai_settings values ('00000000-0000-0000-0000-0000000000c1', gen_random_uuid(), 'CCCC');
         raise exception 'FAIL: app could write ai_settings';
