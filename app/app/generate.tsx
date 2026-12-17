@@ -100,7 +100,7 @@ export default function GenerateScreen() {
         loading={busy}
         disabled={busy || !last4}
       />
-      {busy ? <Text style={[T.small, { textAlign: 'center' }]}>This usually takes 20 to 60 seconds.</Text> : null}
+      {busy ? <Text style={[T.small, { textAlign: 'center' }]}>This can take up to 2 minutes. Keep this screen open.</Text> : null}
       <Text style={[T.small, { color: C.textFaint }]}>
         The plan shows up on Today, like any planned session. You can edit it, skip it, or generate another.
       </Text>
