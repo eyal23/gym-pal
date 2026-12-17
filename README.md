@@ -85,7 +85,33 @@ If the file has no unit in its header, pass `--unit lbs` or `--unit kg` (default
 Exercises not in the built-in library are created as custom exercises with muscle `full_body`;
 set their muscles afterwards so weekly volume is right.
 
-## Not decided yet
+## The app
 
-- Sync engine for the offline copy (PowerSync is the front-runner; a hand-written sync on `updated_at` is the fallback).
-  The schema already has what either needs.
+Five tabs: **Today** (Claude's next planned session, the week at a glance, routines), **History**,
+**Exercises** (search, filters, per-exercise records and progress chart), **Progress** (weekly sets per
+muscle, workouts per week, body weight) and **You** (goals and notes Claude reads, rest timer, sync).
+
+The workout logger pre-fills every set from last session (or the plan's targets), shows target rep
+ranges next to what you log, flags records as you tick sets, starts the rest timer automatically (with a
+notification when the phone is locked), and supports supersets, warm-up/drop/failure sets and optional RPE.
+
+### Offline copy and sync
+
+The phone keeps a full copy of your data in SQLite (`app/lib/db`) and works with no signal.
+`app/lib/sync.ts` pushes rows changed on the phone (parents first) and pulls everything with a newer
+`updated_at`. A row edited on the phone wins over the server copy until it has been pushed (last write wins).
+Sync runs on launch, when the app comes back to the foreground, a few seconds after each change, and on
+pull-to-refresh. No extra service or account is needed.
+
+### Run it
+
+```sh
+cd app && cp .env.example .env   # project URL + publishable key
+npm install && npx expo start    # open in Expo Go on the iPhone
+```
+
+Sign-up in the app needs Authentication > Sign In / Providers > "Allow new users to sign up" turned on.
+
+**Demo mode** (no sign-in, no network; used for screenshots): load a user's data into a local Postgres,
+run `PGDATABASE=... scripts/make-demo-data.sh <user id>` (writes the gitignored `app/public/demo-data.json`),
+then `EXPO_PUBLIC_DEMO=1 npx expo start --web`.

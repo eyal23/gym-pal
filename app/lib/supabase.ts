@@ -10,7 +10,7 @@ export const isConfigured = Boolean(url && key);
 // and the anon role has no grants at all. Never put the service role key here.
 export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing', {
   auth: {
-    storage: localStorage,
+    storage: typeof localStorage === 'undefined' ? undefined : localStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

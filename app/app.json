@@ -23,8 +23,12 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Gym Pal",
+      "shortName": "Gym Pal",
+      "themeColor": "#0B0C0F",
+      "backgroundColor": "#0B0C0F"
     },
     "plugins": [
       "expo-router",
@@ -39,7 +43,8 @@
       "expo-sqlite"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/gym-pal"
     }
   }
 }

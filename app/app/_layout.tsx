@@ -1,44 +1,123 @@
-import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
 import 'react-native-reanimated';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { getMeta, initDb, onLocalWrite, setMeta, setUserId, wipeLocal } from '@/lib/db';
+import { isDemo, loadDemoData } from '@/lib/demo';
+import { loadSettings } from '@/lib/settings';
+import { getSyncState, loadSyncMeta, scheduleSync, syncNow } from '@/lib/sync';
+import { ensureProfile } from '@/lib/repo';
+import { C, isDarkTheme, onThemeChange, themeVersion } from '@/lib/theme';
 import { useSession } from '@/lib/useSession';
 
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
+function navTheme() {
+  const base = isDarkTheme() ? DarkTheme : DefaultTheme;
+  return { ...base, colors: { ...base.colors, background: C.bg, card: C.bg, text: C.text, border: C.border, primary: C.volt } };
+}
+
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
+  useThemeVersion(); // re-render the nav theme and status bar on change
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider value={navTheme()}>
+        <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
+        <SQLiteProvider databaseName={isDemo ? 'gympal-demo.db' : 'gympal.db'} onInit={initDb}>
+          <App />
+        </SQLiteProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function useThemeVersion() {
+  const [version, setVersion] = useState(themeVersion());
+  useEffect(() => onThemeChange(() => setVersion(themeVersion())), []);
+  return version;
+}
+
+function App() {
+  // A theme change remounts the screens (not the database) so every screen picks up the new colours.
+  const themeV = useThemeVersion();
   const { session, loading } = useSession();
-  const colorScheme = useColorScheme();
+  const uid = session?.user.id ?? null;
+  const [readyFor, setReadyFor] = useState<string | null>(null);
 
+  // Once signed in: make sure the local copy belongs to this user, then sync.
   useEffect(() => {
-    if (fontError) throw fontError;
-  }, [fontError]);
+    if (!uid) {
+      setUserId(null);
+      return;
+    }
+    let alive = true;
+    (async () => {
+      let id = uid;
+      if (isDemo) id = await loadDemoData();
+      else {
+        const owner = await getMeta('owner');
+        if (owner && owner !== uid) await wipeLocal();
+        await setMeta('owner', uid);
+      }
+      setUserId(id);
+      await loadSettings();
+      await loadSyncMeta();
+      if (alive) setReadyFor(uid);
+      onLocalWrite(() => scheduleSync());
+      await syncNow();
+      // A brand-new account has no profile row yet; create one once we know the server has none.
+      if (!isDemo && getSyncState().status === 'idle') await ensureProfile();
+    })();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && syncNow());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [uid]);
 
-  const ready = fontsLoaded && !loading;
+  const ready = !loading && (!uid || readyFor === uid);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
-  if (!ready) return null;
+  const pushed = {
+    headerShown: true,
+    headerStyle: { backgroundColor: C.bg },
+    headerTintColor: C.volt,
+    headerTitleStyle: { color: C.text },
+    headerShadowVisible: false,
+    headerBackTitle: 'Back',
+    contentStyle: { backgroundColor: C.bg },
+  } as const;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-        </Stack.Protected>
-      </Stack>
-    </ThemeProvider>
+    <Stack key={themeV} screenOptions={{ contentStyle: { backgroundColor: C.bg } }}>
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="workout/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="summary/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="pick-exercises" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="exercise/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="exercise/edit" options={{ ...pushed, title: 'Exercise', presentation: 'modal' }} />
+        <Stack.Screen name="routine/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="routine/edit" options={{ ...pushed, title: 'Routine', presentation: 'modal' }} />
+        <Stack.Screen name="plan/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="history/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="import" options={{ ...pushed, title: 'Import history' }} />
+        <Stack.Screen name="generate" options={{ ...pushed, title: '', presentation: 'modal' }} />
+        <Stack.Screen name="ai-key" options={{ ...pushed, title: 'Gemini key' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
   );
 }
