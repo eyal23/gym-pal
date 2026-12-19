@@ -119,8 +119,6 @@ function App() {
         <Stack.Screen name="plan/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="history/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="import" options={{ ...pushed, title: 'Import history' }} />
-        <Stack.Screen name="generate" options={{ ...pushed, title: '', presentation: 'modal' }} />
-        <Stack.Screen name="ai-key" options={{ ...pushed, title: 'Gemini key' }} />
         <Stack.Screen name="password" options={{ ...pushed, title: 'Password' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>

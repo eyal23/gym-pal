@@ -6,7 +6,6 @@ import { Icon } from '@/components/Icon';
 import { ThemePicker, themeBlurb } from '@/components/ThemePicker';
 import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
-import { useAiKey } from '@/lib/ai';
 import { isDemo } from '@/lib/demo';
 import { ago, clock, timeOfDay } from '@/lib/format';
 import { saveProfile } from '@/lib/repo';
@@ -26,7 +25,6 @@ export default function You() {
   const [pending, setPending] = useState(0);
   const [restOpen, setRestOpen] = useState(false);
   const [signOut, setSignOut] = useState(false);
-  const aiKey = useAiKey();
 
   useEffect(() => {
     dirtyCount().then(setPending);
@@ -71,7 +69,7 @@ export default function You() {
     <Screen keepScroll="you" title="You" subtitle={session?.user.email ?? ''}>
       <SectionTitle title="Your training" />
       <Card>
-        <Text style={T.dim}>Gemini (and Claude, if you use it) reads this when planning your sessions.</Text>
+        <Text style={T.dim}>Claude reads this when planning your sessions.</Text>
         <Field label="Goal" value={goal} onChangeText={(t) => (setGoal(t), setDirty(true))} placeholder="strength" />
         <View style={{ gap: 6 }}>
           <Text style={T.label}>Days per week</Text>
@@ -100,18 +98,6 @@ export default function You() {
       <SectionTitle title="Theme" />
       <ThemePicker />
       <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>{themeBlurb()} Saved on this phone.</Text>
-
-      <SectionTitle title="Generate workout" />
-      <Card style={{ padding: 0, gap: 0 }}>
-        <Pressable onPress={() => router.push('/ai-key')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
-          <Icon name="sparkles" size={18} color={C.claude} />
-          <View style={{ flex: 1 }}>
-            <Text style={T.body}>Gemini key</Text>
-            <Text style={T.small}>{aiKey.last4 ? `Connected, key ending in …${aiKey.last4}` : aiKey.loading ? 'Checking…' : 'Not set up. Free, needed for Generate workout'}</Text>
-          </View>
-          <Icon name="right" size={14} color={C.textFaint} />
-        </Pressable>
-      </Card>
 
       <SectionTitle title="Workout" />
       <Card style={{ padding: 0, gap: 0 }}>

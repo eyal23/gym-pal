@@ -108,10 +108,10 @@ export default function Today() {
 
       {!next && data ? (
         <Card style={{ alignItems: 'flex-start' }}>
-          <ClaudeBadge label="Gemini" />
+          <ClaudeBadge label="Claude" />
           <Text style={T.heading}>No session planned</Text>
-          <Text style={T.dim}>Let Gemini plan your next session from your history. It shows up here with targets for every set.</Text>
-          <Button title="Generate workout" kind="claude" icon="sparkles" onPress={() => router.push('/generate')} />
+          <Text style={T.dim}>Ask Claude in your Gym Pal chat to plan your next session. It reads your history and the plan shows up here, with targets for every set, next time the app syncs.</Text>
+          <Button title="Check for new plans" kind="secondary" icon="sparkles" onPress={() => syncNow()} small />
         </Card>
       ) : null}
 
@@ -140,8 +140,7 @@ export default function Today() {
       ) : null}
 
       <Row>
-        {next ? <Button title="Generate" kind="secondary" icon="sparkles" onPress={() => router.push('/generate')} style={{ flex: 1 }} /> : null}
-        <Button title={next ? 'Empty' : 'Start empty workout'} kind="secondary" icon="plus" onPress={() => start({})} style={{ flex: 1 }} />
+        <Button title="Start empty workout" kind="secondary" icon="plus" onPress={() => start({})} style={{ flex: 1 }} />
       </Row>
 
       <SectionTitle
@@ -157,7 +156,7 @@ export default function Today() {
           <Empty
             icon="list"
             title="No routines yet"
-            body="Build one yourself, save a past workout as a routine, or tap Generate workout to have Gemini plan one."
+            body="Build one yourself, save a past workout as a routine, or ask Claude to write one for you."
             action={<Button title="New routine" small onPress={() => router.push('/routine/edit')} />}
           />
         </Card>
