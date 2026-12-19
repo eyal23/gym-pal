@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { getDb, getMeta, isDbOpen, notifyChange, setMeta } from './db';
 import { fromServer, OPTIONAL_SERVER_COLUMNS, TABLE_ORDER, TABLES, toServer, type TableName } from './db/schema';
 import { isDemo } from './demo';
+import { afterServerSync } from './googleHealth';
 import { supabase } from './supabase';
 
 type SyncState = { status: 'idle' | 'syncing' | 'error' | 'offline'; lastSyncedAt: string | null; error: string | null; firstSyncDone: boolean };
@@ -123,9 +124,10 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     set({ status: 'syncing', error: null });
     try {
+      let pushedTotal = 0;
       do {
         again = false;
-        await push();
+        pushedTotal += await push();
         let pulled = 0;
         for (const t of TABLE_ORDER) pulled += await pullTable(t);
         if (pulled) notifyChange(false);
@@ -133,6 +135,8 @@ export function syncNow(): Promise<void> {
       const now = new Date().toISOString();
       await setMeta('lastSyncedAt', now);
       set({ status: 'idle', lastSyncedAt: now, firstSyncDone: true });
+      // Finished workouts are on the server now; send any new ones on to Google Health.
+      afterServerSync(pushedTotal);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const offline = /network|fetch|Failed to fetch|timed out/i.test(msg);

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DbGate } from '@/components/DbGate';
 import { getMeta, onLocalWrite, setMeta, setUserId, wipeLocal } from '@/lib/db';
 import { isDemo, loadDemoData } from '@/lib/demo';
+import { returnedFromGoogle } from '@/lib/googleHealth';
 import { loadSettings } from '@/lib/settings';
 import { getSyncState, loadSyncMeta, scheduleSync, syncNow } from '@/lib/sync';
 import { ensureProfile } from '@/lib/repo';
@@ -18,6 +19,8 @@ import { useSession } from '@/lib/useSession';
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
+
+let googleReturnShown = false;
 
 // The Claude connector's sign-in consent page (app/oauth/consent.tsx) opens in a browser tab, often
 // for someone who never opened the app there. It needs only Supabase Auth, so it skips the local
@@ -112,6 +115,13 @@ function App() {
       router.push('/password');
     }
   }, [ready, session, recovery, clearRecovery]);
+  // Back from the Google Health sign-in: show the result on the You tab.
+  useEffect(() => {
+    if (ready && session && returnedFromGoogle && !googleReturnShown) {
+      googleReturnShown = true;
+      router.navigate('/you');
+    }
+  }, [ready, session]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   const pushed = {

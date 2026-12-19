@@ -500,8 +500,11 @@
   // generate-workout checks the user session itself (auth.getUser), so the gateway check is off.
   // gym-pal-mcp answers unauthenticated requests with the OAuth 401 that starts sign-in and checks
   // every token itself, so the gateway check is off too.
+  // google-health receives Google's sign-in redirect (no Supabase token) and checks the user's
+  // token itself on every other route.
   "functions": {
     "generate-workout": { "verify_jwt": false },
-    "gym-pal-mcp": { "verify_jwt": false }
+    "gym-pal-mcp": { "verify_jwt": false },
+    "google-health": { "verify_jwt": false }
   }
 }
