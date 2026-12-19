@@ -17,7 +17,7 @@ You need a Claude account and a Gym Pal account.
    `https://github.com/eyal23/gym-pal`, then install **Overload** from it.
    In Claude Code instead: `/plugin install overload --marketplace eyal23/gym-pal`.
 3. **Connect it.** Open the plugin (Customize > Plugins > Overload) and on its **Connectors** tab
-   connect **gym-pal**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
+   connect **overload**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
    what it asks for, and press **Allow**. After that it works in every Claude app, the phone app included.
 4. In the app, set your goal, days per week and split (You tab), and add your gym with the
    equipment it has (You > Gyms). Then ask Claude something like *"Plan my next two sessions in
