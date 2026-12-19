@@ -1,7 +1,7 @@
 {
-  "name": "gym-pal",
+  "name": "eyalgympal",
   "displayName": "Gym Pal",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Plan strength workouts in the Gym Pal app: Claude reads your own training history and records, and puts planned sessions (kg, rep ranges, set types) straight into the app.",
   "author": {
     "name": "eyal23",
@@ -14,5 +14,9 @@
     "workouts",
     "strength",
     "gym"
-  ]
+  ],
+  "license": "MIT",
+  "icon": "./icon.png",
+  "documentationUrl": "https://github.com/eyal23/gym-pal/blob/main/docs/claude-connector.md",
+  "supportUrl": "https://github.com/eyal23/gym-pal/issues"
 }
