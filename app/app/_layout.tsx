@@ -1,8 +1,8 @@
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Slot, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -19,6 +19,12 @@ export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
+// The Claude connector's sign-in consent page (app/oauth/consent.tsx) opens in a browser tab, often
+// for someone who never opened the app there. It needs only Supabase Auth, so it skips the local
+// database and sync entirely.
+const isOAuthConsent =
+  Platform.OS === 'web' && typeof window !== 'undefined' && /\/oauth\/consent\/?$/.test(window.location.pathname);
+
 function navTheme() {
   const base = isDarkTheme() ? DarkTheme : DefaultTheme;
   return { ...base, colors: { ...base.colors, background: C.bg, card: C.bg, text: C.text, border: C.border, primary: C.volt } };
@@ -26,6 +32,18 @@ function navTheme() {
 
 export default function RootLayout() {
   useThemeVersion(); // re-render the nav theme and status bar on change
+  useEffect(() => {
+    if (isOAuthConsent) SplashScreen.hideAsync();
+  }, []);
+  if (isOAuthConsent)
+    return (
+      <SafeAreaProvider>
+        <ThemeProvider value={navTheme()}>
+          <StatusBar style={isDarkTheme() ? 'light' : 'dark'} />
+          <Slot />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
   return (
     <SafeAreaProvider>
       <ThemeProvider value={navTheme()}>

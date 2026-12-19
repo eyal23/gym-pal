@@ -8,6 +8,9 @@ and a restricted database login that lets Claude read history and write plans.
 app/                     Expo (React Native) app, Expo Router, TypeScript
 supabase/migrations/     Database schema, security rules, Claude role, stats views, built-in exercises
 supabase/tests/          SQL tests for permissions and stats (run on a plain Postgres)
+supabase/functions/gym-pal-mcp/  Claude connector: remote MCP server with per-person sign-in
+claude/skills/gym-pal/   Claude skill for planning with the connector
+docs/claude-connector.md How friends add Gym Pal to Claude, and how it keeps accounts apart
 scripts/exercises.json   Built-in exercise library (source for the seed migration and the importer)
 scripts/strong-import/   Strong CSV -> SQL importer
 app/assets/exercises/    Exercise drawings (Everkinetic, CC BY-SA 4.0, see CREDITS.md there)
@@ -43,6 +46,10 @@ Stats views (read by Claude, mirrored in the app):
 | Custom exercises | read/write | add; edit only ones Claude added | no |
 | Workouts, sets, body weight, profile | read/write | read only | no |
 
+The **Claude connector** (`gym-pal-mcp`, for friends using their own accounts) signs each person in
+through Supabase Auth's OAuth server and runs as that person: same access as the app for reading, but
+writes limited to plans. See [docs/claude-connector.md](docs/claude-connector.md).
+
 Claude's writes are stamped (`planned_sessions.created_by = 'claude'`, `routines.updated_by = 'claude'`).
 
 ### Run the tests
@@ -52,6 +59,7 @@ Needs only a local Postgres 15+:
 ```sh
 PGHOST=localhost PGUSER=postgres supabase/tests/run.sh
 node --test scripts/strong-import/import.test.mjs
+node --experimental-strip-types --test supabase/tests/mcp_handler.test.mjs
 ```
 
 ## First-time setup

@@ -440,12 +440,13 @@
 
     // OAuth server configuration
     "oauth_server": {
-      // Enable OAuth server functionality
-      "enabled": false,
+      // Enable OAuth server functionality (needed by the Claude connector, gym-pal-mcp).
+      // On the hosted project this is Dashboard > Authentication > OAuth Server.
+      "enabled": true,
       // Path for OAuth consent flow UI
       "authorization_url_path": "/oauth/consent",
-      // Allow dynamic client registration
-      "allow_dynamic_registration": false
+      // Allow dynamic client registration (Claude registers itself when someone adds the connector)
+      "allow_dynamic_registration": true
     }
   },
 
@@ -497,7 +498,10 @@
   },
 
   // generate-workout checks the user session itself (auth.getUser), so the gateway check is off.
+  // gym-pal-mcp answers unauthenticated requests with the OAuth 401 that starts sign-in and checks
+  // every token itself, so the gateway check is off too.
   "functions": {
-    "generate-workout": { "verify_jwt": false }
+    "generate-workout": { "verify_jwt": false },
+    "gym-pal-mcp": { "verify_jwt": false }
   }
 }
