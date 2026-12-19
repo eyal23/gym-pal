@@ -106,6 +106,7 @@ export const TABLES: Record<string, Cols> = {
     days_per_week: 'int',
     preferred_split: 'text',
     notes_for_claude: 'text',
+    session_minutes: 'int', // preferred workout length (migration 20261219160000)
     timezone: 'text',
   },
 };
@@ -117,9 +118,10 @@ export const TABLE_ORDER = Object.keys(TABLES) as TableName[];
 // sync drops them from pushes instead of failing.
 export const OPTIONAL_SERVER_COLUMNS: Partial<Record<TableName, string[]>> = {
   sets: ['target_reps_min', 'target_reps_max', 'target_weight_kg', 'target_rpe'],
+  profile: ['session_minutes'],
 };
 
-const sqlType = { text: 'TEXT', real: 'REAL', int: 'INTEGER', bool: 'INTEGER', json: 'TEXT' };
+export const sqlType = { text: 'TEXT', real: 'REAL', int: 'INTEGER', bool: 'INTEGER', json: 'TEXT' };
 
 export function createTableSql(): string {
   const parts: string[] = [];

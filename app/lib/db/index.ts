@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { createTableSql, TABLES, type TableName } from './schema';
+import { createTableSql, sqlType, TABLES, type TableName } from './schema';
 
 let db: SQLiteDatabase | null = null;
 let userId: string | null = null;
@@ -25,8 +25,9 @@ export function getUserId(): string {
 export const uuid = () => randomUUID();
 export const nowIso = () => new Date().toISOString();
 
-// Bump when TABLES gains a table or column; createTableSql() only adds what's missing.
-const SCHEMA_VERSION = 2;
+// Bump when TABLES gains a table or column; createTableSql() adds missing tables and
+// addMissingColumns() adds missing columns to tables that already exist.
+const SCHEMA_VERSION = 3;
 
 export async function initDb(database: SQLiteDatabase) {
   db = database;
@@ -35,8 +36,18 @@ export async function initDb(database: SQLiteDatabase) {
   if ((row?.user_version ?? 0) < SCHEMA_VERSION) {
     await database.withTransactionAsync(async () => {
       await database.execAsync(createTableSql());
+      await addMissingColumns(database);
       await database.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
+  }
+}
+
+async function addMissingColumns(database: SQLiteDatabase) {
+  for (const [table, cols] of Object.entries(TABLES)) {
+    const have = new Set((await database.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+    for (const [c, t] of Object.entries(cols)) {
+      if (!have.has(c)) await database.execAsync(`ALTER TABLE ${table} ADD COLUMN ${c} ${sqlType[t]}`);
+    }
   }
 }
 
