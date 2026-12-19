@@ -12,7 +12,7 @@ import { isDemo, loadDemoData } from '@/lib/demo';
 import { loadSettings } from '@/lib/settings';
 import { getSyncState, loadSyncMeta, scheduleSync, syncNow } from '@/lib/sync';
 import { ensureProfile } from '@/lib/repo';
-import { C, isDarkTheme, onThemeChange, themeVersion } from '@/lib/theme';
+import { C, isDarkTheme, LIVE_THEME, onThemeChange, themeVersion } from '@/lib/theme';
 import { useSession } from '@/lib/useSession';
 
 export { ErrorBoundary } from 'expo-router';
@@ -45,7 +45,8 @@ function useThemeVersion() {
 }
 
 function App() {
-  // A theme change remounts the screens (not the database) so every screen picks up the new colours.
+  // On native a theme change remounts the screens (not the database) so every screen picks up the
+  // new colours. On the web the colours are CSS variables, so nothing needs to remount.
   const themeV = useThemeVersion();
   const { session, loading, recovery, clearRecovery } = useSession();
   const uid = session?.user.id ?? null;
@@ -106,7 +107,7 @@ function App() {
   } as const;
 
   return (
-    <Stack key={themeV} screenOptions={{ contentStyle: { backgroundColor: C.bg } }}>
+    <Stack key={LIVE_THEME ? undefined : themeV} screenOptions={{ contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />

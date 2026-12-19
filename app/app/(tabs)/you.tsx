@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { ThemePicker, themeBlurb } from '@/components/ThemePicker';
+import { ThemeBlurb, ThemePicker } from '@/components/ThemePicker';
 import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
 import { useAiKey } from '@/lib/ai';
@@ -99,7 +99,7 @@ export default function You() {
 
       <SectionTitle title="Theme" />
       <ThemePicker />
-      <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>{themeBlurb()} Saved on this phone.</Text>
+      <ThemeBlurb />
 
       <SectionTitle title="Generate workout" />
       <Card style={{ padding: 0, gap: 0 }}>

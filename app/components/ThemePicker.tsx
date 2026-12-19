@@ -3,10 +3,10 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { applyTheme, C, R, S, sheet, T, THEMES, themeId, type ThemeId } from '@/lib/theme';
+import { applyTheme, C, LIVE_THEME, R, S, sheet, T, THEMES, type ThemeId, useThemeId } from '@/lib/theme';
 
 export function ThemePicker() {
-  const current = themeId();
+  const current = useThemeId();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md, paddingRight: S.lg }}>
       {(Object.keys(THEMES) as ThemeId[]).map((id) => {
@@ -18,8 +18,8 @@ export function ThemePicker() {
             key={id}
             onPress={() => {
               applyTheme(id);
-              // The screens remount with the new colours; come back to where the picker is.
-              setTimeout(() => router.navigate('/you'), 0);
+              // Native remounts the screens with the new colours; come back to where the picker is.
+              if (!LIVE_THEME) setTimeout(() => router.navigate('/you'), 0);
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
@@ -46,8 +46,10 @@ export function ThemePicker() {
   );
 }
 
-export function themeBlurb() {
-  return THEMES[themeId()].blurb;
+/** The current theme's one-line description; follows theme changes. */
+export function ThemeBlurb() {
+  const id = useThemeId();
+  return <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>{THEMES[id].blurb} Saved on this phone.</Text>;
 }
 
 const styles = sheet(() => ({
