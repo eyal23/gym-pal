@@ -32,17 +32,6 @@ export const TABLES: Record<string, Cols> = {
   },
   gyms: { ...base, name: 'text', notes: 'text', sort_order: 'int' },
   gym_exercises: { ...base, gym_id: 'text', exercise_id: 'text' },
-  routines: { ...base, name: 'text', folder: 'text', notes: 'text', sort_order: 'int', updated_by: 'text' },
-  routine_exercises: {
-    ...base,
-    routine_id: 'text',
-    exercise_id: 'text',
-    position: 'int',
-    superset_group: 'int',
-    rest_seconds_override: 'int',
-    notes: 'text',
-  },
-  routine_sets: { ...base, routine_exercise_id: 'text', position: 'int', set_type: 'text', ...targets },
   planned_sessions: {
     ...base,
     planned_date: 'text',
@@ -93,7 +82,7 @@ export const TABLES: Record<string, Cols> = {
     metres: 'real',
     rpe: 'real',
     completed_at: 'text',
-    // Targets copied from the routine or plan when the workout started (migration 20261217130000).
+    // Targets copied from the plan when the workout started (migration 20261217130000).
     target_reps_min: 'int',
     target_reps_max: 'int',
     target_weight_kg: 'real',
@@ -134,8 +123,6 @@ export function createTableSql(): string {
     CREATE INDEX IF NOT EXISTS we_exercise ON workout_exercises (exercise_id);
     CREATE INDEX IF NOT EXISTS sets_we ON sets (workout_exercise_id);
     CREATE INDEX IF NOT EXISTS workouts_started ON workouts (started_at);
-    CREATE INDEX IF NOT EXISTS re_routine ON routine_exercises (routine_id);
-    CREATE INDEX IF NOT EXISTS rs_re ON routine_sets (routine_exercise_id);
     CREATE INDEX IF NOT EXISTS pe_session ON planned_exercises (planned_session_id);
     CREATE INDEX IF NOT EXISTS ps_pe ON planned_sets (planned_exercise_id);
     CREATE INDEX IF NOT EXISTS bw_day ON body_weights (measured_on);

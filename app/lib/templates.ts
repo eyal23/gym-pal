@@ -15,12 +15,9 @@ export type TemplateLine = {
   notes: string | null;
 };
 
-// One line per exercise of a routine or plan: "3 × 6–8 · 90 kg".
-export async function templateLines(db: SQLiteDatabase, kind: 'routine' | 'plan', id: string): Promise<TemplateLine[]> {
-  const [exT, setT, parent, setParent] =
-    kind === 'routine'
-      ? ['routine_exercises', 'routine_sets', 'routine_id', 'routine_exercise_id']
-      : ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
+// One line per exercise of a plan: "3 × 6–8 · 90 kg".
+export async function templateLines(db: SQLiteDatabase, kind: 'plan', id: string): Promise<TemplateLine[]> {
+  const [exT, setT, parent, setParent] = ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
   const rows = await db.getAllAsync<any>(
     `SELECT x.id, x.exercise_id, x.superset_group, x.notes, e.name, e.primary_muscle,
             (SELECT count(*) FROM ${setT} s WHERE s.${setParent} = x.id AND s.deleted_at IS NULL AND s.set_type <> 'warmup') AS sets,
