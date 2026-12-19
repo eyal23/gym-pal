@@ -14,6 +14,7 @@ plugins/haver-hadak/         Claude plugin: the connector plus the planning skil
 .claude-plugin/          Plugin marketplace file (add https://github.com/eyal23/gym-pal in Claude)
 docs/claude-connector.md How friends add Gym Pal to Claude, and how it keeps accounts apart
 docs/google-health.md    Google Health export: Google Cloud setup steps and limits
+docs/google-sign-in.md   Sign in with Google: Google Cloud and Supabase setup steps
 scripts/exercises.json   Built-in exercise library (source for the seed migration and the importer)
 scripts/strong-import/   Strong CSV -> SQL importer
 app/assets/exercises/    Exercise drawings (Everkinetic, CC BY-SA 4.0, see CREDITS.md there)
