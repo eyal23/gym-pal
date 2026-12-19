@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { ActionSheet, Button, Card, Confirm, Divider, Empty, IconButton, ListItem, Row, Screen, SectionTitle } from '@/components/ui';
 import { useQuery } from '@/lib/db';
 import { EQUIPMENT_LABEL, groupOf, MUSCLE_GROUPS, MUSCLE_LABEL } from '@/lib/muscles';
@@ -66,6 +67,7 @@ export default function GymDetail() {
               <View key={e.id}>
                 {i > 0 ? <Divider /> : null}
                 <ListItem
+                  left={<ExerciseThumb name={e.name} muscle={e.primary_muscle} size={40} />}
                   title={e.name}
                   subtitle={`${MUSCLE_LABEL[e.primary_muscle] ?? e.primary_muscle} · ${EQUIPMENT_LABEL[e.equipment] ?? e.equipment}`}
                   onPress={() => router.push(`/exercise/${e.id}`)}

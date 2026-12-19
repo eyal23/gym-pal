@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, StyleSheet, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Badge, Card, Chip, Empty, Row, SectionTitle, Stat } from '@/components/ui';
 import { SetLine } from '@/components/SetLine';
@@ -111,7 +112,10 @@ export default function ExerciseDetail() {
       />
       <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 80 }}>
         <View style={{ gap: S.sm }}>
-          <Text style={[T.hero, { fontSize: 28 }]}>{ex.name}</Text>
+          <Row gap={S.md} style={{ alignItems: 'center' }}>
+            <ExerciseThumb name={ex.name} muscle={ex.primary_muscle} size={96} />
+            <Text style={[T.hero, { fontSize: 28, flex: 1 }]}>{ex.name}</Text>
+          </Row>
           <Row style={{ flexWrap: 'wrap' }} gap={6}>
             <Badge label={MUSCLE_LABEL[ex.primary_muscle]} color={C.voltInk} bg={C.volt} />
             {secondary.map((m) => (
