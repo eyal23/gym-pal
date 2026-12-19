@@ -18,9 +18,9 @@ export default function PlanDetail() {
   const { data } = useQuery(
     async (db) => {
       const p = await db.getFirstAsync<any>(
-        `SELECT p.*, r.name AS routine_name,
+        `SELECT p.*,
            (SELECT id FROM workouts w WHERE w.planned_session_id = p.id AND w.deleted_at IS NULL ORDER BY started_at DESC LIMIT 1) AS workout_id
-         FROM planned_sessions p LEFT JOIN routines r ON r.id = p.routine_id WHERE p.id = ?`,
+         FROM planned_sessions p WHERE p.id = ?`,
         id
       );
       if (!p || p.deleted_at) return null;
@@ -49,7 +49,6 @@ export default function PlanDetail() {
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {p.created_by !== 'user' ? <ClaudeBadge by={p.created_by} /> : null}
             <Badge label={STATUS[p.status] ?? p.status} color={p.status === 'done' ? C.volt : C.textDim} />
-            {p.routine_name ? <Badge label={`From ${p.routine_name}`} color={C.textDim} /> : null}
           </Row>
         </View>
         {p.reasoning ? (

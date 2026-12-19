@@ -6,7 +6,7 @@ import { SetLine } from '@/components/SetLine';
 import { ActionSheet, Card, ClaudeBadge, Confirm, Empty, Row, Stat } from '@/components/ui';
 import { useQuery } from '@/lib/db';
 import { bigKg, dayLabel, duration, timeOfDay } from '@/lib/format';
-import { deleteWorkout, routineFromWorkout, type SetRow } from '@/lib/repo';
+import { deleteWorkout, type SetRow } from '@/lib/repo';
 import { flagPrs, loadFacts } from '@/lib/stats';
 import { C, S, SUPERSET_COLORS, T } from '@/lib/theme';
 
@@ -110,14 +110,6 @@ export default function WorkoutDetail() {
         onClose={() => setMenu(false)}
         actions={[
           { label: 'Edit workout', icon: 'edit', onPress: () => router.push(`/workout/${w.id}`) },
-          {
-            label: 'Save as routine',
-            icon: 'copy',
-            onPress: async () => {
-              const rid = await routineFromWorkout(w.id);
-              router.push(`/routine/${rid}`);
-            },
-          },
           { label: 'Delete workout', icon: 'trash', destructive: true, onPress: () => setConfirmDelete(true) },
         ]}
       />

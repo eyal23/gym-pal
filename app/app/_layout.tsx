@@ -143,8 +143,6 @@ function App() {
         <Stack.Screen name="pick-exercises" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="exercise/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="exercise/edit" options={{ ...pushed, title: 'Exercise', presentation: 'modal' }} />
-        <Stack.Screen name="routine/[id]" options={{ ...pushed, title: '' }} />
-        <Stack.Screen name="routine/edit" options={{ ...pushed, title: 'Routine', presentation: 'modal' }} />
         <Stack.Screen name="plan/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="history/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="gym/[id]" options={{ ...pushed, title: '' }} />

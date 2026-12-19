@@ -27,6 +27,10 @@ Tables: `exercises`, `routines` / `routine_exercises` / `routine_sets`,
 `planned_sessions` / `planned_exercises` / `planned_sets`, `workouts` / `workout_exercises` / `sets`,
 `body_weights`, `profile`.
 
+The app no longer has routines: workouts start from Claude's plans or empty. The `routines` tables and
+`workouts.routine_id` / `planned_sessions.routine_id` stay in the database so older rows are kept, but
+the app doesn't read or sync them.
+
 Every row has a client-generated UUID, `updated_at` (set by the server on every write) and `deleted_at`
 (soft delete). Weights are kg. Assisted moves store a negative weight.
 
@@ -100,7 +104,7 @@ set their muscles afterwards so weekly volume is right.
 
 ## The app
 
-Five tabs: **Today** (Claude's next planned session, the week at a glance, routines), **History**,
+Five tabs: **Today** (Claude's next planned session, what's coming up, the week at a glance), **History**,
 **Exercises** (search, filters, per-exercise records and progress chart), **Progress** (weekly sets per
 muscle, workouts per week, body weight) and **You** (goals and notes Claude reads, rest timer, sync).
 

@@ -21,11 +21,8 @@ export type TExercise = {
   sets: { id: string; set_type: string; target_reps_min: number | null; target_reps_max: number | null; target_weight_kg: number | null; target_rpe: number | null }[];
 };
 
-export async function loadTemplate(db: SQLiteDatabase, kind: 'routine' | 'plan', id: string): Promise<TExercise[]> {
-  const [exT, setT, parent, setParent] =
-    kind === 'routine'
-      ? ['routine_exercises', 'routine_sets', 'routine_id', 'routine_exercise_id']
-      : ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
+export async function loadTemplate(db: SQLiteDatabase, kind: 'plan', id: string): Promise<TExercise[]> {
+  const [exT, setT, parent, setParent] = ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
   const exs = await db.getAllAsync<Omit<TExercise, 'sets'>>(
     `SELECT x.id, x.exercise_id, x.superset_group, x.rest_seconds_override, x.notes, e.name, e.primary_muscle
      FROM ${exT} x JOIN exercises e ON e.id = x.exercise_id WHERE x.${parent} = ? AND x.deleted_at IS NULL ORDER BY x.position`,

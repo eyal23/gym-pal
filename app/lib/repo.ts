@@ -81,11 +81,8 @@ export async function previousSets(db: SQLiteDatabase, exerciseId: string, befor
   );
 }
 
-async function templateFrom(db: SQLiteDatabase, kind: 'routine' | 'plan', id: string): Promise<TemplateExercise[]> {
-  const [exTable, setTable, parentCol, setParentCol] =
-    kind === 'routine'
-      ? ['routine_exercises', 'routine_sets', 'routine_id', 'routine_exercise_id']
-      : ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
+async function templateFrom(db: SQLiteDatabase, kind: 'plan', id: string): Promise<TemplateExercise[]> {
+  const [exTable, setTable, parentCol, setParentCol] = ['planned_exercises', 'planned_sets', 'planned_session_id', 'planned_exercise_id'];
   const exs = await db.getAllAsync<any>(
     `SELECT * FROM ${exTable} WHERE ${parentCol} = ? AND deleted_at IS NULL ORDER BY position`,
     id
@@ -111,26 +108,20 @@ async function restFor(db: SQLiteDatabase, exerciseId: string, override: number 
 // ---------------------------------------------------------------------------
 // Workouts
 // ---------------------------------------------------------------------------
-export async function startWorkout(opts: { routineId?: string; planId?: string; name?: string } = {}): Promise<string> {
+export async function startWorkout(opts: { planId?: string; name?: string } = {}): Promise<string> {
   const db = getDb();
   let name = opts.name ?? 'Workout';
   let template: TemplateExercise[] = [];
-  let routineId: string | null = opts.routineId ?? null;
   if (opts.planId) {
-    const p = await db.getFirstAsync<{ name: string; routine_id: string | null }>('SELECT name, routine_id FROM planned_sessions WHERE id = ?', opts.planId);
+    const p = await db.getFirstAsync<{ name: string }>('SELECT name FROM planned_sessions WHERE id = ?', opts.planId);
     name = p?.name ?? name;
-    routineId = p?.routine_id ?? null;
     template = await templateFrom(db, 'plan', opts.planId);
     await updateRow('planned_sessions', opts.planId, { status: 'started' }, false);
-  } else if (opts.routineId) {
-    const r = await db.getFirstAsync<{ name: string }>('SELECT name FROM routines WHERE id = ?', opts.routineId);
-    name = r?.name ?? name;
-    template = await templateFrom(db, 'routine', opts.routineId);
   } else {
     const h = new Date().getHours();
     name = h < 11 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : 'Evening workout';
   }
-  const workoutId = await insertRow('workouts', { name, started_at: nowIso(), routine_id: routineId, planned_session_id: opts.planId ?? null }, false);
+  const workoutId = await insertRow('workouts', { name, started_at: nowIso(), planned_session_id: opts.planId ?? null }, false);
   let pos = 1;
   for (const t of template) {
     const weId = await insertRow(
@@ -282,91 +273,6 @@ export async function deleteWorkout(workoutId: string) {
 
 export const renameWorkout = (id: string, name: string) => updateRow('workouts', id, { name });
 export const setWorkoutNotes = (id: string, notes: string) => updateRow('workouts', id, { notes: notes || null });
-
-// ---------------------------------------------------------------------------
-// Routines
-// ---------------------------------------------------------------------------
-export type DraftSet = { id?: string; set_type: string; target_reps_min: number | null; target_reps_max: number | null; target_weight_kg: number | null; target_rpe: number | null };
-export type DraftExercise = { id?: string; exercise_id: string; superset_group: number | null; rest_seconds_override: number | null; notes: string | null; sets: DraftSet[] };
-export type DraftRoutine = { id?: string; name: string; folder: string | null; notes: string | null; exercises: DraftExercise[] };
-
-export async function loadRoutineDraft(db: SQLiteDatabase, id: string): Promise<DraftRoutine | null> {
-  const r = await db.getFirstAsync<any>('SELECT * FROM routines WHERE id = ?', id);
-  if (!r) return null;
-  const exs = await db.getAllAsync<any>('SELECT * FROM routine_exercises WHERE routine_id = ? AND deleted_at IS NULL ORDER BY position', id);
-  const exercises: DraftExercise[] = [];
-  for (const e of exs) {
-    const sets = await db.getAllAsync<DraftSet>(
-      'SELECT id, set_type, target_reps_min, target_reps_max, target_weight_kg, target_rpe FROM routine_sets WHERE routine_exercise_id = ? AND deleted_at IS NULL ORDER BY position',
-      e.id
-    );
-    exercises.push({ id: e.id, exercise_id: e.exercise_id, superset_group: e.superset_group, rest_seconds_override: e.rest_seconds_override, notes: e.notes, sets });
-  }
-  return { id: r.id, name: r.name, folder: r.folder, notes: r.notes, exercises };
-}
-
-export async function saveRoutine(d: DraftRoutine): Promise<string> {
-  const db = getDb();
-  const routineId = d.id ?? uuid();
-  if (d.id) await updateRow('routines', routineId, { name: d.name, folder: d.folder, notes: d.notes, updated_by: 'user' }, false);
-  else {
-    const n = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM routines WHERE deleted_at IS NULL');
-    await insertRow('routines', { id: routineId, name: d.name, folder: d.folder, notes: d.notes, sort_order: n?.n ?? 0, updated_by: 'user' }, false);
-  }
-  const keepEx = new Set<string>();
-  let pos = 1;
-  for (const e of d.exercises) {
-    const reId = e.id ?? uuid();
-    keepEx.add(reId);
-    await insertRow(
-      'routine_exercises',
-      { id: reId, routine_id: routineId, exercise_id: e.exercise_id, position: pos++, superset_group: e.superset_group, rest_seconds_override: e.rest_seconds_override, notes: e.notes },
-      false
-    );
-    const keepSets = new Set<string>();
-    let sp = 1;
-    for (const s of e.sets) {
-      const sid = s.id ?? uuid();
-      keepSets.add(sid);
-      await insertRow('routine_sets', { id: sid, routine_exercise_id: reId, position: sp++, set_type: s.set_type, target_reps_min: s.target_reps_min, target_reps_max: s.target_reps_max, target_weight_kg: s.target_weight_kg, target_rpe: s.target_rpe }, false);
-    }
-    const old = await db.getAllAsync<{ id: string }>('SELECT id FROM routine_sets WHERE routine_exercise_id = ? AND deleted_at IS NULL', reId);
-    for (const o of old) if (!keepSets.has(o.id)) await softDelete('routine_sets', o.id, false);
-  }
-  const oldEx = await db.getAllAsync<{ id: string }>('SELECT id FROM routine_exercises WHERE routine_id = ? AND deleted_at IS NULL', routineId);
-  for (const o of oldEx)
-    if (!keepEx.has(o.id)) {
-      await softDeleteWhere('routine_sets', 'routine_exercise_id = ?', o.id);
-      await softDelete('routine_exercises', o.id, false);
-    }
-  notifyChange();
-  return routineId;
-}
-
-export async function deleteRoutine(id: string) {
-  await softDeleteWhere('routine_sets', 'routine_exercise_id IN (SELECT id FROM routine_exercises WHERE routine_id = ?)', id);
-  await softDeleteWhere('routine_exercises', 'routine_id = ?', id);
-  await softDelete('routines', id);
-}
-
-// Turn a logged workout into a routine: same exercises, each set's reps become the target.
-export async function routineFromWorkout(workoutId: string): Promise<string> {
-  const db = getDb();
-  const w = await db.getFirstAsync<{ name: string }>('SELECT name FROM workouts WHERE id = ?', workoutId);
-  const exs = await db.getAllAsync<any>('SELECT * FROM workout_exercises WHERE workout_id = ? AND deleted_at IS NULL ORDER BY position', workoutId);
-  const draft: DraftRoutine = { name: w?.name ?? 'Routine', folder: null, notes: null, exercises: [] };
-  for (const e of exs) {
-    const sets = await db.getAllAsync<SetRow>('SELECT * FROM sets WHERE workout_exercise_id = ? AND deleted_at IS NULL ORDER BY position', e.id);
-    draft.exercises.push({
-      exercise_id: e.exercise_id,
-      superset_group: e.superset_group,
-      rest_seconds_override: null,
-      notes: null,
-      sets: sets.map((s) => ({ set_type: s.set_type, target_reps_min: s.reps, target_reps_max: s.reps, target_weight_kg: s.weight_kg != null && s.weight_kg >= 0 ? s.weight_kg : null, target_rpe: null })),
-    });
-  }
-  return saveRoutine(draft);
-}
 
 // ---------------------------------------------------------------------------
 // Plans, exercises, body weight, profile
