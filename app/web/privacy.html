@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Gym Pal and Haver Hadak</title>
+<style>
+  body { font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; color: #1b1d22; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #e8e9ec; background: #0b0c0f; } a { color: #c8f560; } }
+  h1 { font-size: 28px; margin-bottom: 4px; } h2 { font-size: 19px; margin-top: 28px; }
+  .muted { opacity: .7; } li { margin: 4px 0; } code { font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Privacy policy</h1>
+<p class="muted">Gym Pal (the workout app at eyal23.github.io/gym-pal) and Haver Hadak (its Claude plugin and connector). Last updated December 19, 2026.</p>
+
+<p>Gym Pal is a small, free, personal project run by one person (GitHub user <a href="https://github.com/eyal23">eyal23</a>), not a company. This page explains what it stores, where, and who can see it.</p>
+
+<h2>What is stored</h2>
+<ul>
+  <li><strong>Your account:</strong> your email address and a password, handled by Supabase Auth. The password is stored only as a hash.</li>
+  <li><strong>Your training data:</strong> workouts, exercises and sets you log (weights, reps, times, RPE, notes), workouts you import from Strong, routines, planned sessions, body weight entries, your gyms and the exercises each one has, and your profile (goal, days per week, split, notes for Claude, time zone).</li>
+  <li><strong>Connector sign-ins:</strong> when you connect Claude, Supabase Auth keeps a record of the connection (the app that asked, when you allowed it, and the tokens it issued) so the connection can be refreshed or revoked.</li>
+  <li><strong>On your device:</strong> the app keeps a copy of your data on your phone so it works offline. Signing out of the app deletes that copy.</li>
+</ul>
+<p>Gym Pal has no ads, no analytics and no tracking scripts, and it doesn't collect your location, contacts or health records.</p>
+
+<h2>Where it is stored</h2>
+<p>Everything is stored in one database hosted by <a href="https://supabase.com/privacy">Supabase</a>, in its EU (Ireland, eu-west-1) region. The web app itself is served by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Pages</a>. Both companies process data under their own privacy policies, and their servers may keep standard request logs such as IP addresses.</p>
+
+<h2>Who can see your data</h2>
+<ul>
+  <li><strong>You.</strong> Every row is tagged with your account, and the database's row level security only returns your own rows. Other Gym Pal users can't see your data.</li>
+  <li><strong>The operator.</strong> As the owner of the database, the person who runs Gym Pal can technically read all data through the Supabase dashboard. They don't browse it, and only look at it to fix a problem you report or when the law requires it.</li>
+  <li><strong>Supabase and GitHub,</strong> as the services that host the database and the app.</li>
+</ul>
+<p>Your data is never sold, rented or shared for advertising.</p>
+
+<h2>Claude and the Haver Hadak plugin</h2>
+<p>If you add the Haver Hadak plugin or the Gym Pal connector to Claude, you sign in with your own Gym Pal account and approve the connection on a Gym Pal page. After that:</p>
+<ul>
+  <li>Claude can <strong>read</strong> your own training data (history, records, body weight, profile, gyms and plans) when you ask it to.</li>
+  <li>Claude can <strong>add and remove planned sessions</strong>. It can't create, change or delete logged workouts, body weight, your profile, gyms or exercises: the database refuses those writes for connector sign-ins.</li>
+  <li>What Claude reads is sent to Anthropic as part of your conversation and is handled under <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a>.</li>
+  <li>You can disconnect at any time in Claude (Customize &gt; Connectors or Plugins). Claude then loses access.</li>
+</ul>
+
+<h2>How long it is kept, and deleting it</h2>
+<p>Your data stays until you delete it or ask for it to be deleted. Entries you delete in the app are marked as deleted. The app doesn't have a "delete my account" button yet. To delete your account and all your data, or to get a copy of it, open an issue at <a href="https://github.com/eyal23/gym-pal/issues">github.com/eyal23/gym-pal/issues</a>. Don't post personal details there; you'll be asked to confirm by email from the address on your account.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the date at the top changes too. Questions go to <a href="https://github.com/eyal23/gym-pal/issues">github.com/eyal23/gym-pal/issues</a>.</p>
+</body>
+</html>
