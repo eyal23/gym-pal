@@ -1,15 +1,15 @@
 {
   "name": "eyal23-gym-pal",
-  "description": "Gym Pal: plan strength workouts with Claude",
+  "description": "Overload: plan strength workouts with Claude",
   "owner": {
     "name": "eyal23",
     "url": "https://github.com/eyal23"
   },
   "plugins": [
     {
-      "name": "eyalgympal",
-      "source": "./plugins/eyalgympal",
-      "description": "Gym Pal connector and planning skill in one install"
+      "name": "overload",
+      "source": "./plugins/overload",
+      "description": "Workout-log connector and planning skill in one install"
     }
   ]
 }
