@@ -419,3 +419,47 @@ export async function ensureProfile() {
 }
 
 export const today = () => localDate();
+
+// ---------------------------------------------------------------------------
+// Gyms: which exercises each gym has, so plans only use what's there.
+// ---------------------------------------------------------------------------
+export async function saveGym(g: { id?: string; name: string }): Promise<string> {
+  if (g.id) {
+    await updateRow('gyms', g.id, { name: g.name });
+    return g.id;
+  }
+  const n = await getDb().getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM gyms WHERE deleted_at IS NULL');
+  return insertRow('gyms', { name: g.name, notes: null, sort_order: n?.n ?? 0 });
+}
+
+export async function deleteGym(id: string) {
+  await softDeleteWhere('gym_exercises', 'gym_id = ?', id);
+  await softDelete('gyms', id);
+}
+
+// Adds exercises to a gym. One that was removed earlier gets its old row back, so the server
+// never sees two live rows for the same gym and exercise.
+export async function addGymExercises(gymId: string, exerciseIds: string[]) {
+  const db = getDb();
+  const rows = await db.getAllAsync<{ id: string; exercise_id: string; deleted_at: string | null }>(
+    'SELECT id, exercise_id, deleted_at FROM gym_exercises WHERE gym_id = ? ORDER BY updated_at DESC',
+    gymId
+  );
+  const byExercise = new Map<string, { id: string; deleted_at: string | null }>();
+  for (const r of rows) {
+    const seen = byExercise.get(r.exercise_id);
+    if (!seen || (seen.deleted_at && !r.deleted_at)) byExercise.set(r.exercise_id, r);
+  }
+  for (const exId of new Set(exerciseIds)) {
+    const old = byExercise.get(exId);
+    if (old && !old.deleted_at) continue;
+    if (old) await updateRow('gym_exercises', old.id, { deleted_at: null }, false);
+    else await insertRow('gym_exercises', { gym_id: gymId, exercise_id: exId }, false);
+  }
+  notifyChange();
+}
+
+export async function removeGymExercise(gymId: string, exerciseId: string) {
+  await softDeleteWhere('gym_exercises', 'gym_id = ? AND exercise_id = ?', gymId, exerciseId);
+  notifyChange();
+}

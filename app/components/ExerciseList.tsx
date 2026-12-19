@@ -21,11 +21,16 @@ export type ExerciseItem = {
 
 export function ExerciseList({
   selected,
+  exclude,
   onPress,
   header,
   bottomPad = 120,
+  emptyText = 'No exercises match.',
 }: {
   selected?: Set<string>;
+  /** Exercises to leave out of the list (e.g. ones a gym already has). */
+  exclude?: Set<string>;
+  emptyText?: string;
   onPress: (e: ExerciseItem) => void;
   header?: React.ReactNode;
   bottomPad?: number;
@@ -49,6 +54,7 @@ export function ExerciseList({
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     let xs = (data ?? []).filter((e) => {
+      if (exclude?.has(e.id)) return false;
       if (group && groupOf(e.primary_muscle) !== group) return false;
       const hay = `${e.name} ${MUSCLE_LABEL[e.primary_muscle] ?? ''} ${e.equipment}`.toLowerCase();
       return words.every((w) => hay.includes(w));
@@ -57,7 +63,7 @@ export function ExerciseList({
       sort === 'az' ? a.name.localeCompare(b.name) : (b.last_done ?? '').localeCompare(a.last_done ?? '') || a.name.localeCompare(b.name)
     );
     return xs;
-  }, [data, q, group, sort]);
+  }, [data, q, group, sort, exclude]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -116,7 +122,7 @@ export function ExerciseList({
         }}
         ListEmptyComponent={
           data ? (
-            <Text style={[T.dim, { textAlign: 'center', padding: S.xl }]}>No exercises match.</Text>
+            <Text style={[T.dim, { textAlign: 'center', padding: S.xl }]}>{emptyText}</Text>
           ) : undefined
         }
       />

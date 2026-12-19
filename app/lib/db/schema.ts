@@ -30,6 +30,8 @@ export const TABLES: Record<string, Cols> = {
     created_by: 'text',
     strong_name: 'text',
   },
+  gyms: { ...base, name: 'text', notes: 'text', sort_order: 'int' },
+  gym_exercises: { ...base, gym_id: 'text', exercise_id: 'text' },
   routines: { ...base, name: 'text', folder: 'text', notes: 'text', sort_order: 'int', updated_by: 'text' },
   routine_exercises: {
     ...base,
@@ -137,6 +139,7 @@ export function createTableSql(): string {
     CREATE INDEX IF NOT EXISTS pe_session ON planned_exercises (planned_session_id);
     CREATE INDEX IF NOT EXISTS ps_pe ON planned_sets (planned_exercise_id);
     CREATE INDEX IF NOT EXISTS bw_day ON body_weights (measured_on);
+    CREATE INDEX IF NOT EXISTS ge_gym ON gym_exercises (gym_id);
   `);
   for (const t of TABLE_ORDER) parts.push(`CREATE INDEX IF NOT EXISTS ${t}_dirty ON ${t} (_dirty) WHERE _dirty = 1;`);
   return parts.join('\n');

@@ -25,7 +25,8 @@ export function getUserId(): string {
 export const uuid = () => randomUUID();
 export const nowIso = () => new Date().toISOString();
 
-const SCHEMA_VERSION = 1;
+// Bump when TABLES gains a table or column; createTableSql() only adds what's missing.
+const SCHEMA_VERSION = 2;
 
 export async function initDb(database: SQLiteDatabase) {
   db = database;
