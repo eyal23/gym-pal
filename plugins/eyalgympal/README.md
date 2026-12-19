@@ -9,7 +9,7 @@ One package with the Gym Pal connector and the skill that teaches Claude to plan
 - **Claude Code**:
 
   ```
-  /plugin install gym-pal --marketplace eyal23/gym-pal
+  /plugin install eyalgympal --marketplace eyal23/gym-pal
   ```
 
 ## Use it

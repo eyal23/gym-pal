@@ -15,7 +15,7 @@ You need a Claude account and a Gym Pal account.
 2. **Install the Gym Pal plugin** (the connector and the skill in one). On claude.ai in a browser or
    in the desktop app: Customize > Plugins > **Add** > **Add marketplace**, enter
    `https://github.com/eyal23/gym-pal`, then install **Gym Pal** from it.
-   In Claude Code instead: `/plugin install gym-pal --marketplace eyal23/gym-pal`.
+   In Claude Code instead: `/plugin install eyalgympal --marketplace eyal23/gym-pal`.
 3. **Connect it.** Open the plugin (Customize > Plugins > Gym Pal) and on its **Connectors** tab
    connect **gym-pal**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
    what it asks for, and press **Allow**. After that it works in every Claude app, the phone app included.
@@ -31,7 +31,7 @@ You need a Claude account and a Gym Pal account.
    `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`, advanced settings empty),
    press **Connect**, sign in and **Allow**. This also works from the Claude phone app.
 2. **Skill**: download
-   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/plugins/gym-pal/skills/gym-pal/SKILL.md),
+   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/plugins/eyalgympal/skills/gym-pal/SKILL.md),
    then Customize > Skills > **Add** > **Upload skill**.
 
 Don't do both: if you already added the connector and skill by hand, remove the skill before
@@ -65,7 +65,7 @@ To disconnect: Customize > Plugins (or Connectors) > Gym Pal > Disconnect.
   deletes of plans. So even a leaked connector token can't change logged training.
 - Plans are written by one SQL function in one transaction and stamped `created_by = 'claude'`.
 
-The plugin lives in `plugins/gym-pal/` (manifest, `.mcp.json` with the connector address, and
+The plugin lives in `plugins/eyalgympal/` (manifest, `.mcp.json` with the connector address, and
 the skill), listed by the marketplace file `.claude-plugin/marketplace.json` at the repo root.
 
 Tests: `supabase/tests/connector_test.sql` (database rules and functions, run with
