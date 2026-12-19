@@ -12,12 +12,12 @@ You need a Claude account and a Gym Pal account.
 1. **Gym Pal account.** Open <https://eyal23.github.io/gym-pal/> in Safari, tap **New here? Create an
    account**, and confirm the email Supabase sends you. Then Share > **Add to Home Screen** to use it
    like an app. (Want your Strong history? You > Import history in the app.)
-2. **Install the Overload plugin** (the connector and the skill in one). On claude.ai in a browser or
+2. **Install the Gym Pal Overload Spotter plugin** (the connector and the skill in one). On claude.ai in a browser or
    in the desktop app: Customize > Plugins > **Add** > **Add marketplace**, enter
-   `https://github.com/eyal23/gym-pal`, then install **Overload** from it.
-   In Claude Code instead: `/plugin install overload --marketplace eyal23/gym-pal`.
-3. **Connect it.** Open the plugin (Customize > Plugins > Overload) and on its **Connectors** tab
-   connect **overload**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
+   `https://github.com/eyal23/gym-pal`, then install **Gym Pal Overload Spotter** from it.
+   In Claude Code instead: `/plugin install gym-pal-overload-spotter --marketplace eyal23/gym-pal`.
+3. **Connect it.** Open the plugin (Customize > Plugins > Gym Pal Overload Spotter) and on its **Connectors** tab
+   connect **gym-pal-overload-spotter**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
    what it asks for, and press **Allow**. After that it works in every Claude app, the phone app included.
 4. In the app, set your goal, days per week and split (You tab), and add your gym with the
    equipment it has (You > Gyms). Then ask Claude something like *"Plan my next two sessions in
@@ -31,13 +31,13 @@ You need a Claude account and a Gym Pal account.
    `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`, advanced settings empty),
    press **Connect**, sign in and **Allow**. This also works from the Claude phone app.
 2. **Skill**: download
-   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/plugins/overload/skills/plan-workouts/SKILL.md),
+   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/plugins/gym-pal-overload-spotter/skills/plan-workouts/SKILL.md),
    then Customize > Skills > **Add** > **Upload skill**.
 
 Don't do both: if you already added the connector and skill by hand, remove the skill before
 installing the plugin, so Claude doesn't have two copies.
 
-To disconnect: Customize > Plugins > Overload (or Customize > Connectors) > Disconnect.
+To disconnect: Customize > Plugins > Gym Pal Overload Spotter (or Customize > Connectors) > Disconnect.
 
 ## What the connector can do
 
@@ -65,7 +65,7 @@ To disconnect: Customize > Plugins > Overload (or Customize > Connectors) > Disc
   deletes of plans. So even a leaked connector token can't change logged training.
 - Plans are written by one SQL function in one transaction and stamped `created_by = 'claude'`.
 
-The plugin lives in `plugins/overload/` (manifest, `.mcp.json` with the connector address, and
+The plugin lives in `plugins/gym-pal-overload-spotter/` (manifest, `.mcp.json` with the connector address, and
 the skill), listed by the marketplace file `.claude-plugin/marketplace.json` at the repo root.
 
 Tests: `supabase/tests/connector_test.sql` (database rules and functions, run with

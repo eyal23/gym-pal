@@ -1,7 +1,7 @@
 {
-  "name": "overload",
-  "displayName": "Overload",
-  "version": "1.0.2",
+  "name": "gym-pal-overload-spotter",
+  "displayName": "Gym Pal Overload Spotter",
+  "version": "1.0.3",
   "description": "Plan strength workouts with Claude: it reads your own training history and records from your workout log and puts planned sessions (kg, rep ranges, set types) straight into the app.",
   "author": {
     "name": "eyal23",

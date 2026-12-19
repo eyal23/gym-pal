@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "overload": {
+    "gym-pal-overload-spotter": {
       "type": "http",
       "url": "https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp"
     }

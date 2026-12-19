@@ -1,15 +1,15 @@
-# Overload
+# Gym Pal Overload Spotter
 
 One package with the connector to the Gym Pal workout app and the skill that teaches Claude to plan with it.
 
 ## Install
 
 - **claude.ai or the desktop app**: Customize > Plugins > Add > **Add marketplace**, enter
-  `https://github.com/eyal23/gym-pal`, then install **Overload**.
+  `https://github.com/eyal23/gym-pal`, then install **Gym Pal Overload Spotter**.
 - **Claude Code**:
 
   ```
-  /plugin install overload --marketplace eyal23/gym-pal
+  /plugin install gym-pal-overload-spotter --marketplace eyal23/gym-pal
   ```
 
 ## Use it
