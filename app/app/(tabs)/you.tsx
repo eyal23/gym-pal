@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { ThemeBlurb, ThemePicker } from '@/components/ThemePicker';
-import { ActionSheet, Button, Card, Confirm, Field, Row, Screen, SectionTitle } from '@/components/ui';
+import { ActionSheet, Button, Card, Confirm, Divider, Field, ListItem, Row, Screen, SectionTitle } from '@/components/ui';
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
 import { isDemo } from '@/lib/demo';
 import { ago, clock, timeOfDay } from '@/lib/format';
@@ -33,6 +33,13 @@ export default function You() {
   const { data: profile } = useQuery(async (db) =>
     db.getFirstAsync<{ goal: string; days_per_week: number | null; preferred_split: string | null; notes_for_claude: string | null }>(
       'SELECT goal, days_per_week, preferred_split, notes_for_claude FROM profile WHERE deleted_at IS NULL LIMIT 1'
+    )
+  );
+  const { data: gyms } = useQuery(async (db) =>
+    db.getAllAsync<{ id: string; name: string; n: number }>(
+      `SELECT g.id, g.name, count(DISTINCT ge.exercise_id) AS n FROM gyms g
+       LEFT JOIN gym_exercises ge ON ge.gym_id = g.id AND ge.deleted_at IS NULL
+       WHERE g.deleted_at IS NULL GROUP BY g.id ORDER BY g.sort_order, g.name`
     )
   );
   const [goal, setGoal] = useState('');
@@ -94,6 +101,24 @@ export default function You() {
         />
         <Button title={dirty ? 'Save' : 'Saved'} kind={dirty ? 'primary' : 'secondary'} onPress={save} disabled={!dirty} />
       </Card>
+
+      <SectionTitle title="Gyms" />
+      <Card style={{ padding: 0, gap: 0 }}>
+        {(gyms ?? []).map((g, i) => (
+          <View key={g.id}>
+            {i > 0 ? <Divider /> : null}
+            <ListItem
+              title={g.name}
+              subtitle={`${g.n} ${g.n === 1 ? 'exercise' : 'exercises'}`}
+              left={<Icon name="dumbbell" size={18} color={C.textDim} />}
+              onPress={() => router.push(`/gym/${g.id}`)}
+            />
+          </View>
+        ))}
+        {gyms?.length ? <Divider /> : null}
+        <ListItem title="Add a gym" left={<Icon name="plus" size={18} color={C.volt} />} onPress={() => router.push('/gym/edit')} />
+      </Card>
+      <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>Which exercises each gym has, so Claude only plans what you can do there.</Text>
 
       <SectionTitle title="Theme" />
       <ThemePicker />

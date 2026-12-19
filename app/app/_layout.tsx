@@ -119,6 +119,9 @@ function App() {
         <Stack.Screen name="routine/edit" options={{ ...pushed, title: 'Routine', presentation: 'modal' }} />
         <Stack.Screen name="plan/[id]" options={{ ...pushed, title: '' }} />
         <Stack.Screen name="history/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="gym/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="gym/edit" options={{ ...pushed, title: 'Gym', presentation: 'modal' }} />
+        <Stack.Screen name="gym/add" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="import" options={{ ...pushed, title: 'Import history' }} />
         <Stack.Screen name="password" options={{ ...pushed, title: 'Password' }} />
       </Stack.Protected>
