@@ -44,7 +44,7 @@ begin
   select id into pull  from public.exercises where name = 'Pull Up' and user_id is null;
   foreach u in array array['00000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000d2'] loop
     perform pg_temp.as_user(u, false);
-    insert into public.profile (timezone, goal, days_per_week) values ('Asia/Jerusalem', 'strength', 3);
+    insert into public.profile (timezone, goal, days_per_week, session_minutes) values ('Asia/Jerusalem', 'strength', 3, 75);
     insert into public.body_weights (measured_on, weight_kg) values (current_date - 3, 80);
     insert into public.exercises (name, equipment, primary_muscle) values ('Secret Press ' || right(u, 2), 'machine', 'chest');
     with w as (insert into public.workouts (name, started_at, finished_at)
@@ -66,7 +66,8 @@ select pg_temp.expect(
   (public.mcp_training_overview(28) -> 'workouts_logged' ->> 'total')::int = 1
   and jsonb_array_length(public.mcp_training_overview(28) -> 'recent_workouts') = 1
   and public.mcp_training_overview(28) #>> '{recent_workouts,0,exercises,0,sets}' = '100kg×5, 100kg×5, 100kg×5'
-  and public.mcp_training_overview(28) #>> '{profile,goal}' = 'strength',
+  and public.mcp_training_overview(28) #>> '{profile,goal}' = 'strength'
+  and (public.mcp_training_overview(28) #>> '{profile,session_minutes}')::int = 75,
   'overview shows own workout, sets and profile');
 select pg_temp.expect(
   (public.mcp_exercise_history('bench press (barbell)', 5) #>> '{records,heaviest_load_kg}')::numeric = 100
@@ -128,8 +129,9 @@ update public.sets set reps = 99;
 select pg_temp.expect((select count(*) from public.sets where reps = 99) = 0, 'connector cannot edit sets');
 update public.workouts set name = 'Hacked';
 select pg_temp.expect((select count(*) from public.workouts where name = 'Hacked') = 0, 'connector cannot rename workouts');
-update public.profile set goal = 'x';
-select pg_temp.expect((select goal from public.profile) = 'strength', 'connector cannot edit profile');
+update public.profile set goal = 'x', session_minutes = 30;
+select pg_temp.expect((select goal from public.profile) = 'strength' and (select session_minutes from public.profile) = 75,
+  'connector cannot edit profile');
 delete from public.sets;
 delete from public.workouts;
 select pg_temp.expect((select count(*) from public.sets) = 3, 'connector cannot delete sets or workouts');

@@ -24,6 +24,7 @@ import { C, R, S, T } from '@/lib/theme';
 import { useSession } from '@/lib/useSession';
 
 const REST = [60, 90, 120, 150, 180, 240];
+const LENGTHS = [30, 45, 60, 75, 90, 120];
 
 export default function You() {
   const { session } = useSession();
@@ -46,9 +47,13 @@ export default function You() {
   }, [v, sync.status]);
 
   const { data: profile } = useQuery(async (db) =>
-    db.getFirstAsync<{ goal: string; days_per_week: number | null; preferred_split: string | null; notes_for_claude: string | null }>(
-      'SELECT goal, days_per_week, preferred_split, notes_for_claude FROM profile WHERE deleted_at IS NULL LIMIT 1'
-    )
+    db.getFirstAsync<{
+      goal: string;
+      days_per_week: number | null;
+      preferred_split: string | null;
+      notes_for_claude: string | null;
+      session_minutes: number | null;
+    }>('SELECT goal, days_per_week, preferred_split, notes_for_claude, session_minutes FROM profile WHERE deleted_at IS NULL LIMIT 1')
   );
   const { data: gyms } = useQuery(async (db) =>
     db.getAllAsync<{ id: string; name: string; n: number }>(
@@ -59,6 +64,7 @@ export default function You() {
   );
   const [goal, setGoal] = useState('');
   const [days, setDays] = useState<number | null>(null);
+  const [minutes, setMinutes] = useState<number | null>(null);
   const [split, setSplit] = useState('');
   const [notes, setNotes] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -67,12 +73,19 @@ export default function You() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- copies loaded data into editable form state
     setGoal(profile?.goal ?? 'strength');
     setDays(profile?.days_per_week ?? null);
+    setMinutes(profile?.session_minutes ?? null);
     setSplit(profile?.preferred_split ?? '');
     setNotes(profile?.notes_for_claude ?? '');
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
-    await saveProfile({ goal: goal.trim() || 'strength', days_per_week: days, preferred_split: split.trim() || null, notes_for_claude: notes.trim() || null });
+    await saveProfile({
+      goal: goal.trim() || 'strength',
+      days_per_week: days,
+      session_minutes: minutes,
+      preferred_split: split.trim() || null,
+      notes_for_claude: notes.trim() || null,
+    });
     setDirty(false);
   }
 
@@ -105,6 +118,22 @@ export default function You() {
               </Pressable>
             ))}
           </Row>
+        </View>
+        <View style={{ gap: 6 }}>
+          <Text style={T.label}>Workout length</Text>
+          <Row gap={6}>
+            {LENGTHS.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => (setMinutes(minutes === m ? null : m), setDirty(true))}
+                style={{ flex: 1, height: 44, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: minutes === m ? C.volt : C.surface2 }}>
+                <Text style={{ color: minutes === m ? C.voltInk : C.text, fontWeight: '800', fontSize: 15 }}>{m}</Text>
+              </Pressable>
+            ))}
+          </Row>
+          <Text style={T.small}>
+            {minutes ? `Planned sessions fit about ${minutes} minutes, warm-ups and rests included.` : 'Minutes per session. Not set: Claude goes by how long your recent sessions took.'}
+          </Text>
         </View>
         <Field label="Preferred split" value={split} onChangeText={(t) => (setSplit(t), setDirty(true))} placeholder="e.g. full body, upper/lower" />
         <Field

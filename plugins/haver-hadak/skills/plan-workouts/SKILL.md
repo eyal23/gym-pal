@@ -16,7 +16,7 @@ Customize > Plugins > Haver Hadak > Connectors and connect it, then stop.
 
 | Tool | Use it for |
 |---|---|
-| get_training_overview | Always first: goal, days per week, split, notes for Claude, body weight, recent workouts with sets, weekly sets per muscle, gyms, upcoming plans, today's date in their time zone |
+| get_training_overview | Always first: goal, days per week, workout length, split, notes for Claude, body weight, recent workouts with sets, weekly sets per muscle, gyms, upcoming plans, today's date in their time zone |
 | list_gyms | Which exercises each gym has |
 | list_exercises | Exact exercise names; filter by gym, muscle or search. Most-used first, with when last done |
 | get_exercise_history | Recent sessions, records and best reps at each load for one lift, to set targets |
@@ -26,8 +26,9 @@ Customize > Plugins > Haver Hadak > Connectors and connect it, then stop.
 
 ## How to plan a session
 
-1. Call get_training_overview. Read the profile's goal, days per week, preferred split and
-   notes_for_claude; these are the person's own instructions and win over your defaults.
+1. Call get_training_overview. Read the profile's goal, days per week, session_minutes (their
+   preferred workout length), preferred split and notes_for_claude; these are the person's own
+   instructions and win over your defaults.
    If goal, days per week or split are missing, ask once in one short question, or plan from what
    their recent workouts show and say what you assumed.
 2. Program to the profile's goal, not to your own default. The goal decides the session's shape:
@@ -36,14 +37,29 @@ Customize > Plugins > Haver Hadak > Connectors and connect it, then stop.
    - endurance or general fitness: 12 to 20 reps, shorter rests, circuits or supersets are fine.
    - other or mixed: follow notes_for_claude; ask if it's unclear.
    A long break or low recent volume lowers the load (see the long-gap rule) but never changes the goal's rep ranges or session shape. Name the goal in the plan's reasoning.
-3. Pick the gym. With one gym, use it. With several, ask which, unless they said. With none, plan
+3. Fit the session to their workout length. session_minutes is the whole session, warm-ups and
+   rests included. If it's empty, use the typical length of their recent sessions (the middle value
+   of minutes in recent_workouts, ignoring anything under 20 minutes); with no history, assume 60
+   minutes and say so. Estimate the plan's length as you build it:
+   - each working set: about 1 minute of lifting for 1 to 6 reps, about 1.5 minutes for 7 to 12,
+     about 2 minutes for more, plus that exercise's rest after it;
+   - each warm-up set: about 2 minutes, its short rest included;
+   - about 3 minutes to set up each exercise, and no rest after the session's last set.
+   Aim for 90 to 100 percent of the length and never more than 5 minutes over. If it runs long,
+   keep the goal's shape and cut in this order: accessories, then a working set from the later lifts
+   (keep at least 3 working sets per main lift), then the last main lift. Never shorten rests below
+   the goal's range to make it fit. Warm-ups before the first heavy lift stay. For hypertrophy or
+   general fitness, pairing exercises for different muscles in a superset is a fair way to save time.
+   If time is left over, add only what the goal allows (for strength, at most 2 accessories).
+   Put the estimate in the plan's reasoning, like "About 75 minutes".
+4. Pick the gym. With one gym, use it. With several, ask which, unless they said. With none, plan
    from exercises they have done before (list_exercises, highest times_done) and suggest they add
    their gym in the app (You > Gyms) so plans only use what's there.
-4. Choose exercises only from list_exercises with that gym. Use names exactly as returned.
+5. Choose exercises only from list_exercises with that gym. Use names exactly as returned.
    Pass the same gym to create_planned_session; the server refuses anything the gym lacks.
-5. Balance with what's recent: skip muscles hit hard in the last 48 hours, and use
+6. Balance with what's recent: skip muscles hit hard in the last 48 hours, and use
    weekly_sets_per_muscle to even out the week.
-6. For each main lift, call get_exercise_history and set targets from the last 2 to 3 sessions:
+7. For each main lift, call get_exercise_history and set targets from the last 2 to 3 sessions:
    - Hit the top of the rep range on all working sets last time: add load (about 2.5 kg for upper body
      barbell, 5 kg for squats and deadlifts, the smallest step for dumbbells and machines).
    - Missed the bottom of the range: keep the load or drop about 5 to 10 percent.
@@ -51,7 +67,7 @@ Customize > Plugins > Haver Hadak > Connectors and connect it, then stop.
    - Long gap (3 weeks or more): start about 10 percent lighter, at the goal's usual reps.
    For body-weight moves (pull-ups, dips) weight_kg is the added weight; leave it out for none,
    negative for assisted.
-7. Write the plan with create_planned_session:
+8. Write the plan with create_planned_session:
    - planned_date in their time zone (use today from the overview; don't guess the date).
    - name: short, like "Upper A" or "Legs".
    - reasoning: one or two sentences the person will see in the app, on what it builds on and why.
@@ -60,8 +76,8 @@ Customize > Plugins > Haver Hadak > Connectors and connect it, then stop.
      Two or three warm-ups ramping to the first heavy lift, then working sets.
    - rest_seconds: use the goal's rest from step 2.
      Same superset_group number pairs exercises into a superset.
-8. Tell the person in a few lines what you planned and why, and that it shows up in Gym Pal after
-   the app syncs (opening the app or pulling to refresh does it).
+9. Tell the person in a few lines what you planned, why, and about how long it will take, and that
+   it shows up in Gym Pal after the app syncs (opening the app or pulling to refresh does it).
 
 ## Rules
 

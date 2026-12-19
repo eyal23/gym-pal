@@ -19,7 +19,7 @@ You need a Claude account and a Gym Pal account.
 3. **Connect it.** Open the plugin (Customize > Plugins > Haver Hadak) and on its **Connectors** tab
    connect **haver-hadak**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
    what it asks for, and press **Allow**. After that it works in every Claude app, the phone app included.
-4. In the app, set your goal, days per week and split (You tab), and add your gym with the
+4. In the app, set your goal, days per week, workout length and split (You tab), and add your gym with the
    equipment it has (You > Gyms). Then ask Claude something like *"Plan my next two sessions in
    Gym Pal"*. Plans show up on the Today tab after the app syncs (open it or pull to refresh).
 

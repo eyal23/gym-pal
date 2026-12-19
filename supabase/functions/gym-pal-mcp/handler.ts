@@ -55,7 +55,7 @@ export const TOOLS: Tool[] = [
     name: 'get_training_overview',
     title: 'Training overview',
     description:
-      "The person's goal, days per week, preferred split and notes for Claude; latest body weight; workouts from the last N days with every exercise's sets; working sets per muscle for the last 4 weeks; their gyms; and upcoming plans. Start here before planning.",
+      "The person's goal, days per week, preferred workout length in minutes, preferred split and notes for Claude; latest body weight; workouts from the last N days with every exercise's sets; working sets per muscle for the last 4 weeks; their gyms; and upcoming plans. Start here before planning.",
     inputSchema: {
       type: 'object',
       properties: { days: { type: 'integer', minimum: 1, maximum: 120, description: 'How many days of workouts to include (default 28).' } },

@@ -401,7 +401,13 @@ export async function logBodyWeight(day: string, weightKg: number) {
 }
 export const deleteBodyWeight = (id: string) => softDelete('body_weights', id);
 
-export async function saveProfile(patch: { goal?: string; days_per_week?: number | null; preferred_split?: string | null; notes_for_claude?: string | null }) {
+export async function saveProfile(patch: {
+  goal?: string;
+  days_per_week?: number | null;
+  preferred_split?: string | null;
+  notes_for_claude?: string | null;
+  session_minutes?: number | null;
+}) {
   const db = getDb();
   const p = await db.getFirstAsync<{ id: string }>('SELECT id FROM profile WHERE deleted_at IS NULL LIMIT 1');
   if (p) await updateRow('profile', p.id, patch);
