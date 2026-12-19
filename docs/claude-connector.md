@@ -15,10 +15,10 @@ You need a Claude account that can add custom connectors, and a Gym Pal account.
 2. **Add the connector.** Open this link while signed in to Claude (on a computer or claude.ai in a
    browser is easiest):
 
-   <https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gym%20Pal&connectorUrl=https%3A%2F%2Fncrjzzuypvvzvxsrhxea.supabase.co%2Ffunctions%2Fv1%2Fgym-pal-mcp>
+   <https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gym%20Pal&connectorUrl=https%3A%2F%2Fncrjzzuypvvzvxsrhxea.supabase.co%2Ffunctions%2Fv1%2Fgym-pal-mcp%2Fmcp>
 
    Or add it by hand: Claude > Customize > Connectors > **Add custom connector**, name `Gym Pal`,
-   URL `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp`. Leave the advanced
+   URL `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`. Leave the advanced
    settings empty.
 
    Press **Connect**. A Gym Pal page opens: sign in with your Gym Pal email and password, check what

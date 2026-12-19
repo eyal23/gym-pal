@@ -2,7 +2,7 @@
 // Run: node --experimental-strip-types --test supabase/tests/mcp_handler.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { handle, TOOLS } from '../functions/gym-pal-mcp/handler.ts';
+import { handle, mcpPath, TOOLS } from '../functions/gym-pal-mcp/handler.ts';
 
 const B = 'https://ref.supabase.co';
 const MCP = `${B}/functions/v1/gym-pal-mcp`;
@@ -106,4 +106,23 @@ test('unknown tool and unknown method', async () => {
 test('GET is 405 once signed in', async () => {
   const res = await handle(new Request(MCP, { headers: { authorization: `Bearer ${CONNECTOR}` } }), env());
   assert.equal(res.status, 405);
+});
+
+test('the /mcp address is its own resource with its own metadata', async () => {
+  const res = await handle(new Request(`${MCP}/mcp`, { method: 'POST', body: '{}' }), env());
+  assert.equal(res.status, 401);
+  assert.match(res.headers.get('www-authenticate'), new RegExp(`resource_metadata="${MCP}/mcp/.well-known/oauth-protected-resource"`));
+  const j = await (await handle(new Request(`${B}/gym-pal-mcp/mcp/.well-known/oauth-protected-resource`), env())).json();
+  assert.equal(j.resource, `${MCP}/mcp`);
+  assert.deepEqual(j.authorization_servers, [`${B}/auth/v1`]);
+});
+
+test('paths: Supabase strips /functions/v1 or not; anything else is 404', async () => {
+  assert.equal(mcpPath('/gym-pal-mcp'), '');
+  assert.equal(mcpPath('/gym-pal-mcp/'), '');
+  assert.equal(mcpPath('/functions/v1/gym-pal-mcp/mcp'), '/mcp');
+  assert.equal(mcpPath('/gym-pal-mcp/mcp/.well-known/oauth-protected-resource'), '/mcp');
+  assert.equal(mcpPath('/gym-pal-mcp/other'), null);
+  const res = await handle(new Request(`${MCP}/other`), env());
+  assert.equal(res.status, 404);
 });
