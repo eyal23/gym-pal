@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { ActionSheet, Button, Confirm, Row, type SheetAction } from '@/components/ui';
 import { ElapsedClock } from '@/components/workout/ElapsedClock';
@@ -428,6 +429,9 @@ function ExerciseCard({
   return (
     <View style={styles.card}>
       <Row style={{ paddingHorizontal: S.md, paddingTop: S.md }}>
+        <Pressable onPress={() => router.push(`/exercise/${we.exercise_id}`)} hitSlop={4}>
+          <ExerciseThumb name={we.name} muscle={we.primary_muscle} size={40} />
+        </Pressable>
         <Pressable style={{ flex: 1 }} onPress={() => router.push(`/exercise/${we.exercise_id}`)}>
           <Text style={[T.heading, { color: C.text }]} numberOfLines={1}>
             {we.name}

@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/ui';
 import { TYPE_META } from '@/components/workout/SetRow';
@@ -51,6 +52,7 @@ export function TemplateExercises({ exercises }: { exercises: TExercise[] }) {
         return (
           <Card key={e.id} onPress={() => router.push(`/exercise/${e.exercise_id}`)} style={[{ gap: S.sm }, color ? { borderLeftWidth: 3, borderLeftColor: color } : null]}>
             <Row style={{ justifyContent: 'space-between' }}>
+              <ExerciseThumb name={e.name} muscle={e.primary_muscle} size={40} />
               <View style={{ flex: 1 }}>
                 <Text style={T.heading}>{e.name}</Text>
                 <Text style={T.small}>

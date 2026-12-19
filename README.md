@@ -10,6 +10,7 @@ supabase/migrations/     Database schema, security rules, Claude role, stats vie
 supabase/tests/          SQL tests for permissions and stats (run on a plain Postgres)
 scripts/exercises.json   Built-in exercise library (source for the seed migration and the importer)
 scripts/strong-import/   Strong CSV -> SQL importer
+app/assets/exercises/    Exercise drawings (Everkinetic, CC BY-SA 4.0, see CREDITS.md there)
 ```
 
 The data model is described in the design doc (tables, sync rules, Claude's access).
@@ -94,6 +95,12 @@ muscle, workouts per week, body weight) and **You** (goals and notes Claude read
 The workout logger pre-fills every set from last session (or the plan's targets), shows target rep
 ranges next to what you log, flags records as you tick sets, starts the rest timer automatically (with a
 notification when the phone is locked), and supports supersets, warm-up/drop/failure sets and optional RPE.
+
+Each exercise shows a small drawing of the movement in lists, plans, the workout logger and its own page.
+The drawings are Everkinetic's (CC BY-SA 4.0, credited in `app/assets/exercises/CREDITS.md`). Which drawing
+an exercise gets is set by name in `scripts/exercise-images.json`; run
+`python3 scripts/gen-exercise-images.py <everkinetic/data checkout>` after changing it. Exercises without a
+drawing show a muscle-group icon.
 
 ### Offline copy and sync
 

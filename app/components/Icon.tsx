@@ -39,6 +39,9 @@ const ICONS = {
   cloudOff: ['icloud.slash', 'cloud_off'],
   cloud: ['checkmark.icloud', 'cloud_done'],
   lock: ['lock.fill', 'lock'],
+  run: ['figure.run', 'directions_run'],
+  core: ['figure.core.training', 'self_improvement'],
+  fullBody: ['figure.cross.training', 'sports_gymnastics'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

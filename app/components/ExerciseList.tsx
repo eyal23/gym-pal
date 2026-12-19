@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Chip } from '@/components/ui';
 import { useQuery } from '@/lib/db';
@@ -99,9 +100,7 @@ export function ExerciseList({
           const on = selected?.has(e.id);
           return (
             <Pressable onPress={() => onPress(e)} style={({ pressed }) => [styles.item, pressed && { backgroundColor: C.surface }, on && { backgroundColor: C.voltSoft }]}>
-              <View style={[styles.avatar, on && { backgroundColor: C.volt }]}>
-                {on ? <Icon name="check" size={16} color={C.voltInk} /> : <Text style={styles.avatarText}>{e.name.slice(0, 1)}</Text>}
-              </View>
+              <ExerciseThumb name={e.name} muscle={e.primary_muscle} checked={on} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={T.body} numberOfLines={1}>
                   {e.name}
@@ -134,6 +133,4 @@ const styles = sheet(() => ({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   searchInput: { flex: 1, color: C.text, fontSize: 16, paddingVertical: 11 },
   item: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10, paddingHorizontal: S.lg },
-  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: C.textDim, fontWeight: '800', fontSize: 15 },
 }));
