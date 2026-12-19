@@ -1,0 +1,12 @@
+{
+  "name": "eyal23-gym-pal",
+  "description": "Gym Pal: plan strength workouts with Claude",
+  "owner": { "name": "eyal23", "url": "https://github.com/eyal23" },
+  "plugins": [
+    {
+      "name": "gym-pal",
+      "source": "./plugins/gym-pal",
+      "description": "Gym Pal connector and planning skill in one install"
+    }
+  ]
+}

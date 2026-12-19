@@ -9,8 +9,9 @@ Gym Pal is a personal workout logger. The **Gym Pal connector** gives you the si
 data only. You can read their history and add or remove planned sessions; the app shows a plan on its
 Today tab after its next sync. Logged workouts are read-only to you, always.
 
-If the Gym Pal tools aren't available, tell the person to add the connector first (Settings >
-Connectors > Add custom connector, URL from whoever shared Gym Pal with them) and stop.
+If the Gym Pal tools aren't available, the connector isn't connected yet: tell the person to open
+Customize > Plugins > Gym Pal > Connectors and connect it (or add it as a custom connector with the
+address `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`), then stop.
 
 ## Tools
 

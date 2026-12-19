@@ -7,31 +7,37 @@ workout.
 
 ## For friends: set it up (about 5 minutes)
 
-You need a Claude account that can add custom connectors, and a Gym Pal account.
+You need a Claude account and a Gym Pal account.
 
 1. **Gym Pal account.** Open <https://eyal23.github.io/gym-pal/> in Safari, tap **New here? Create an
    account**, and confirm the email Supabase sends you. Then Share > **Add to Home Screen** to use it
    like an app. (Want your Strong history? You > Import history in the app.)
-2. **Add the connector.** Open this link while signed in to Claude (on a computer or claude.ai in a
-   browser is easiest):
-
-   <https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gym%20Pal&connectorUrl=https%3A%2F%2Fncrjzzuypvvzvxsrhxea.supabase.co%2Ffunctions%2Fv1%2Fgym-pal-mcp%2Fmcp>
-
-   Or add it by hand: Claude > Customize > Connectors > **Add custom connector**, name `Gym Pal`,
-   URL `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`. Leave the advanced
-   settings empty.
-
-   Press **Connect**. A Gym Pal page opens: sign in with your Gym Pal email and password, check what
-   it asks for, and press **Allow**. Once added, the connector works in every Claude app, the phone
-   app included.
-3. **Add the skill** (teaches Claude how to plan with Gym Pal). Download
-   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/claude/skills/gym-pal/SKILL.md),
-   then in claude.ai go to Customize > Skills > **Add** > **Upload skill** and pick the file.
+2. **Install the Gym Pal plugin** (the connector and the skill in one). On claude.ai in a browser or
+   in the desktop app: Customize > Plugins > **Add** > **Add marketplace**, enter
+   `https://github.com/eyal23/gym-pal`, then install **Gym Pal** from it.
+   In Claude Code instead: `/plugin install gym-pal --marketplace eyal23/gym-pal`.
+3. **Connect it.** Open the plugin (Customize > Plugins > Gym Pal) and on its **Connectors** tab
+   connect **gym-pal**. A Gym Pal page opens: sign in with your Gym Pal email and password, check
+   what it asks for, and press **Allow**. After that it works in every Claude app, the phone app included.
 4. In the app, set your goal, days per week and split (You tab), and add your gym with the
    equipment it has (You > Gyms). Then ask Claude something like *"Plan my next two sessions in
    Gym Pal"*. Plans show up on the Today tab after the app syncs (open it or pull to refresh).
 
-To disconnect: Claude > Customize > Connectors > Gym Pal > Disconnect.
+### If you can't use plugins: add the two parts by hand
+
+1. **Connector**: open
+   <https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gym%20Pal&connectorUrl=https%3A%2F%2Fncrjzzuypvvzvxsrhxea.supabase.co%2Ffunctions%2Fv1%2Fgym-pal-mcp%2Fmcp>
+   (or Customize > Connectors > **Add custom connector**, name `Gym Pal`, URL
+   `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`, advanced settings empty),
+   press **Connect**, sign in and **Allow**. This also works from the Claude phone app.
+2. **Skill**: download
+   [SKILL.md](https://raw.githubusercontent.com/eyal23/gym-pal/main/plugins/gym-pal/skills/gym-pal/SKILL.md),
+   then Customize > Skills > **Add** > **Upload skill**.
+
+Don't do both: if you already added the connector and skill by hand, remove the skill before
+installing the plugin, so Claude doesn't have two copies.
+
+To disconnect: Customize > Plugins (or Connectors) > Gym Pal > Disconnect.
 
 ## What the connector can do
 
@@ -58,6 +64,9 @@ To disconnect: Claude > Customize > Connectors > Gym Pal > Disconnect.
   such tokens on workouts, sets, body weight, profile, exercises, routines and gyms, and block hard
   deletes of plans. So even a leaked connector token can't change logged training.
 - Plans are written by one SQL function in one transaction and stamped `created_by = 'claude'`.
+
+The plugin lives in `plugins/gym-pal/` (manifest, `.mcp.json` with the connector address, and
+the skill), listed by the marketplace file `.claude-plugin/marketplace.json` at the repo root.
 
 Tests: `supabase/tests/connector_test.sql` (database rules and functions, run with
 `supabase/tests/run.sh`) and `supabase/tests/mcp_handler.test.mjs` (the MCP server,
