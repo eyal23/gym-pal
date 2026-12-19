@@ -31,31 +31,37 @@ address `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`)
    `notes_for_claude`; these are the person's own instructions and win over your defaults.
    If goal, days per week or split are missing, ask once in one short question, or plan from what
    their recent workouts show and say what you assumed.
-2. Pick the gym. With one gym, use it. With several, ask which, unless they said. With none, plan
+2. Program to the profile's goal, not to your own default. The goal decides the session's shape:
+   - strength: 3 to 4 heavy compound lifts first, 3 to 6 reps (singles to triples allowed), RPE 7.5 to 9, 3 to 5 minutes rest, at most 1 to 2 accessories at 6 to 10 reps. No pump circuits or long accessory lists.
+   - hypertrophy: 6 to 12 reps, RPE 7 to 9, 1.5 to 3 minutes rest, more exercises and sets per muscle.
+   - endurance or general fitness: 12 to 20 reps, shorter rests, circuits or supersets are fine.
+   - other or mixed: follow `notes_for_claude`; ask if it's unclear.
+   A long break or low recent volume lowers the load (see the long-gap rule) but never changes the goal's rep ranges or session shape. Name the goal in the plan's reasoning.
+3. Pick the gym. With one gym, use it. With several, ask which, unless they said. With none, plan
    from exercises they have done before (`list_exercises`, highest `times_done`) and suggest they add
    their gym in the app (You > Gyms) so plans only use what's there.
-3. Choose exercises only from `list_exercises` with that `gym`. Use names exactly as returned.
+4. Choose exercises only from `list_exercises` with that `gym`. Use names exactly as returned.
    Pass the same `gym` to `create_planned_session`; the server refuses anything the gym lacks.
-4. Balance with what's recent: skip muscles hit hard in the last 48 hours, and use
+5. Balance with what's recent: skip muscles hit hard in the last 48 hours, and use
    `weekly_sets_per_muscle` to even out the week.
-5. For each main lift, call `get_exercise_history` and set targets from the last 2 to 3 sessions:
+6. For each main lift, call `get_exercise_history` and set targets from the last 2 to 3 sessions:
    - Hit the top of the rep range on all working sets last time: add load (about 2.5 kg for upper body
      barbell, 5 kg for squats and deadlifts, the smallest step for dumbbells and machines).
    - Missed the bottom of the range: keep the load or drop about 5 to 10 percent.
    - Otherwise: same load, aim for one more rep.
-   - Long gap (3 weeks or more): start about 10 percent lighter.
+   - Long gap (3 weeks or more): start about 10 percent lighter, at the goal's usual reps.
    For body-weight moves (pull-ups, dips) `weight_kg` is the added weight; leave it out for none,
    negative for assisted.
-6. Write the plan with `create_planned_session`:
+7. Write the plan with `create_planned_session`:
    - `planned_date` in their time zone (use `today` from the overview; don't guess the date).
    - `name`: short, like "Upper A" or "Legs".
    - `reasoning`: one or two sentences the person will see in the app, on what it builds on and why.
    - Sets: `set_type` is `warmup`, `normal`, `drop` or `failure`. Use `reps_min`/`reps_max` for a
      range (same number for a fixed count), `weight_kg` in kg, and `rpe` only when it helps.
      Two or three warm-ups ramping to the first heavy lift, then working sets.
-   - `rest_seconds`: about 150 to 180 for heavy compounds, 60 to 90 for accessories.
+   - `rest_seconds`: use the goal's rest from step 2.
      Same `superset_group` number pairs exercises into a superset.
-7. Tell the person in a few lines what you planned and why, and that it shows up in Gym Pal after
+8. Tell the person in a few lines what you planned and why, and that it shows up in Gym Pal after
    the app syncs (opening the app or pulling to refresh does it).
 
 ## Rules
