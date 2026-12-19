@@ -8,6 +8,14 @@ import { ActionSheet, Button, Card, Confirm, Divider, Field, ListItem, Row, Scre
 import { dirtyCount, useDbVersion, useQuery, wipeLocal } from '@/lib/db';
 import { isDemo } from '@/lib/demo';
 import { ago, clock, timeOfDay } from '@/lib/format';
+import {
+  clearGoogleHealthNotice,
+  connectGoogleHealth,
+  disconnectGoogleHealth,
+  refreshGoogleHealth,
+  sendToGoogleHealth,
+  useGoogleHealth,
+} from '@/lib/googleHealth';
 import { saveProfile } from '@/lib/repo';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +33,13 @@ export default function You() {
   const [pending, setPending] = useState(0);
   const [restOpen, setRestOpen] = useState(false);
   const [signOut, setSignOut] = useState(false);
+  const [unlinkGoogle, setUnlinkGoogle] = useState(false);
+  const gh = useGoogleHealth();
+
+  useEffect(() => {
+    if (!isDemo) refreshGoogleHealth();
+    return clearGoogleHealthNotice;
+  }, []);
 
   useEffect(() => {
     dirtyCount().then(setPending);
@@ -162,6 +177,53 @@ export default function You() {
 
       {!isDemo ? (
         <>
+          <SectionTitle title="Google Health" />
+          <Card>
+            <Row>
+              <Icon name="run" size={20} color={gh.status?.connected && !gh.status.needs_reconnect ? C.volt : C.textDim} />
+              <View style={{ flex: 1 }}>
+                <Text style={T.body}>
+                  {!gh.status
+                    ? 'Checking…'
+                    : !gh.status.configured
+                      ? 'Not set up on the server yet'
+                      : gh.status.needs_reconnect
+                        ? 'Google sign-in expired'
+                        : gh.status.connected
+                          ? 'Connected'
+                          : 'Not connected'}
+                </Text>
+                <Text style={T.small}>
+                  {gh.status?.connected
+                    ? `${gh.status.sent_count} ${gh.status.sent_count === 1 ? 'workout' : 'workouts'} sent` +
+                      (gh.status.last_sync_at ? `, last checked ${ago(gh.status.last_sync_at)}` : '')
+                    : 'Each finished workout is added to Google Health as strength training.'}
+                </Text>
+              </View>
+            </Row>
+            {gh.message ? <Text style={[T.small, { color: C.volt }]}>{gh.message}</Text> : null}
+            {gh.error || gh.status?.last_error ? (
+              <Text style={[T.small, { color: C.danger }]}>{gh.error ?? gh.status?.last_error}</Text>
+            ) : null}
+            {gh.status?.configured && (!gh.status.connected || gh.status.needs_reconnect) ? (
+              <Button
+                title={gh.status.needs_reconnect ? 'Connect again' : 'Connect Google Health'}
+                icon="link"
+                onPress={connectGoogleHealth}
+                loading={gh.busy === 'connect'}
+              />
+            ) : null}
+            {gh.status?.connected && !gh.status.needs_reconnect ? (
+              <Row>
+                <Button title="Send now" kind="secondary" icon="sync" style={{ flex: 1 }} onPress={() => sendToGoogleHealth({ manual: true })} loading={gh.busy === 'sync'} />
+                <Button title="Disconnect" kind="ghost" style={{ flex: 1 }} onPress={() => setUnlinkGoogle(true)} loading={gh.busy === 'disconnect'} />
+              </Row>
+            ) : null}
+          </Card>
+          <Text style={[T.small, { color: C.textFaint, marginTop: -S.sm }]}>
+            Only workouts you finish after connecting are sent. Edits and deletes follow for 30 days.
+          </Text>
+
           <SectionTitle title="Account" />
           <Card style={{ padding: 0, gap: 0 }}>
             <Pressable onPress={() => router.push('/password')} style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, gap: S.md }}>
@@ -182,6 +244,18 @@ export default function You() {
         title="Default rest"
         onClose={() => setRestOpen(false)}
         actions={REST.map((s) => ({ label: clock(s), active: settings.defaultRestSeconds === s, onPress: () => updateSettings({ defaultRestSeconds: s }) }))}
+      />
+      <Confirm
+        visible={unlinkGoogle}
+        title="Disconnect Google Health?"
+        body="New workouts stop going to Google Health. Workouts already sent stay there."
+        confirmLabel="Disconnect"
+        destructive
+        onCancel={() => setUnlinkGoogle(false)}
+        onConfirm={() => {
+          setUnlinkGoogle(false);
+          disconnectGoogleHealth();
+        }}
       />
       <Confirm
         visible={signOut}

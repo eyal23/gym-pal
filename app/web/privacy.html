@@ -24,7 +24,7 @@
   <li><strong>Connector sign-ins:</strong> when you connect Claude, Supabase Auth keeps a record of the connection (the app that asked, when you allowed it, and the tokens it issued) so the connection can be refreshed or revoked.</li>
   <li><strong>On your device:</strong> the app keeps a copy of your data on your phone so it works offline. Signing out of the app deletes that copy.</li>
 </ul>
-<p>Gym Pal has no ads, no analytics and no tracking scripts, and it doesn't collect your location, contacts or health records.</p>
+<p>Gym Pal has no ads, no analytics and no tracking scripts, and it doesn't collect your location or contacts. It only sends data to Google Health if you connect it (see below).</p>
 
 <h2>Where it is stored</h2>
 <p>Everything is stored in one database hosted by <a href="https://supabase.com/privacy">Supabase</a>, in its EU (Ireland, eu-west-1) region. The web app itself is served by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Pages</a>. Both companies process data under their own privacy policies, and their servers may keep standard request logs such as IP addresses.</p>
@@ -36,6 +36,15 @@
   <li><strong>Supabase and GitHub,</strong> as the services that host the database and the app.</li>
 </ul>
 <p>Your data is never sold, rented or shared for advertising.</p>
+
+<h2>Google Health (optional)</h2>
+<p>If you tap <b>Connect Google Health</b> on the You tab and approve it on Google's page, Gym Pal sends each workout you finish from then on to your Google Health account.</p>
+<ul>
+  <li>Gym Pal asks Google only for permission to <b>add</b> activity and fitness data. It can't read anything from Google Health.</li>
+  <li>For each finished workout it sends the start and end time, the workout name, and a short text listing the exercises, sets, reps and weights. If you edit or delete that workout in Gym Pal within 30 days, the copy in Google Health is updated or removed too.</li>
+  <li>The Google sign-in tokens are stored encrypted in the Gym Pal database and are only used by the server to send your workouts. The app on your phone never sees them.</li>
+  <li>What Google Health stores is handled under Google's privacy policy. Tap <b>Disconnect</b> on the You tab to stop sending and revoke Gym Pal's access. Workouts already sent stay in Google Health until you delete them there.</li>
+</ul>
 
 <h2>Claude and the Haver Hadak plugin</h2>
 <p>If you add the Haver Hadak plugin or the Gym Pal connector to Claude, you sign in with your own Gym Pal account and approve the connection on a Gym Pal page. After that:</p>

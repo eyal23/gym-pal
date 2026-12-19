@@ -9,9 +9,11 @@ app/                     Expo (React Native) app, Expo Router, TypeScript
 supabase/migrations/     Database schema, security rules, Claude role, stats views, built-in exercises
 supabase/tests/          SQL tests for permissions and stats (run on a plain Postgres)
 supabase/functions/gym-pal-mcp/  Claude connector: remote MCP server with per-person sign-in
+supabase/functions/google-health/  Sends finished workouts to Google Health (optional)
 plugins/haver-hadak/         Claude plugin: the connector plus the planning skill, one install
 .claude-plugin/          Plugin marketplace file (add https://github.com/eyal23/gym-pal in Claude)
 docs/claude-connector.md How friends add Gym Pal to Claude, and how it keeps accounts apart
+docs/google-health.md    Google Health export: Google Cloud setup steps and limits
 scripts/exercises.json   Built-in exercise library (source for the seed migration and the importer)
 scripts/strong-import/   Strong CSV -> SQL importer
 app/assets/exercises/    Exercise drawings (Everkinetic, CC BY-SA 4.0, see CREDITS.md there)
@@ -61,6 +63,7 @@ Needs only a local Postgres 15+:
 PGHOST=localhost PGUSER=postgres supabase/tests/run.sh
 node --test scripts/strong-import/import.test.mjs
 node --experimental-strip-types --test supabase/tests/mcp_handler.test.mjs
+node --experimental-strip-types --test supabase/tests/google_health_handler.test.mjs
 ```
 
 ## First-time setup
