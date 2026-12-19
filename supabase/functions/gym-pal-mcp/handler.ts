@@ -195,14 +195,26 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS, ...headers } });
 }
 
-export function urls(env: Env) {
+// The server answers at two addresses: .../gym-pal-mcp and .../gym-pal-mcp/mcp (the one in the
+// setup guide). Each is its own OAuth resource, so the metadata names the address Claude was given.
+const PATHS = ['', '/mcp'];
+
+/** Which of PATHS this request is for (null for anything else). */
+export function mcpPath(pathname: string): string | null {
+  const after = pathname.replace(/\/+$/, '').split(`/${FUNCTION_NAME}`)[1];
+  if (after === undefined) return null;
+  const p = after.replace(/\/\.well-known\/oauth-protected-resource$/, '');
+  return PATHS.includes(p) ? p : null;
+}
+
+export function urls(env: Env, path = '') {
   const base = env.supabaseUrl.replace(/\/$/, '');
-  const resource = `${base}/functions/v1/${FUNCTION_NAME}`;
+  const resource = `${base}/functions/v1/${FUNCTION_NAME}${path}`;
   return { resource, metadata: `${resource}/.well-known/oauth-protected-resource`, issuer: `${base}/auth/v1` };
 }
 
-function unauthorized(env: Env, error?: string, description?: string): Response {
-  const { metadata } = urls(env);
+function unauthorized(env: Env, path: string, error?: string, description?: string): Response {
+  const { metadata } = urls(env, path);
   let challenge = `Bearer resource_metadata="${metadata}"`;
   if (error) challenge += `, error="${error}"`;
   if (description) challenge += `, error_description="${description}"`;
@@ -309,9 +321,10 @@ async function handleMessage(env: Env, token: string, msg: RpcRequest): Promise<
 
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  const { resource, issuer } = urls(env);
-
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const path = mcpPath(url.pathname);
+  if (path === null) return json({ error: 'Not found' }, 404);
+  const { resource, issuer } = urls(env, path);
 
   // Protected resource metadata (RFC 9728): tells Claude which authorization server to use.
   if (url.pathname.endsWith('/.well-known/oauth-protected-resource')) {
@@ -322,14 +335,14 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       bearer_methods_supported: ['header'],
       resource_name: 'Gym Pal',
       resource_documentation: 'https://github.com/eyal23/gym-pal/blob/main/docs/claude-connector.md',
-    }, 200, { 'Cache-Control': 'public, max-age=3600' });
+    }, 200, { 'Cache-Control': 'no-store' });
   }
 
   const auth = req.headers.get('authorization') ?? '';
   const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim();
-  if (!token) return unauthorized(env);
+  if (!token) return unauthorized(env, path);
   const v = await verify(env, token);
-  if (!v.ok) return unauthorized(env, 'invalid_token', v.reason);
+  if (!v.ok) return unauthorized(env, path, 'invalid_token', v.reason);
 
   if (req.method === 'GET') return json({ error: 'This server does not offer an SSE stream; use POST.' }, 405, { Allow: 'POST' });
   if (req.method === 'DELETE') return new Response(null, { status: 204, headers: CORS });
