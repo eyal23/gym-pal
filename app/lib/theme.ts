@@ -2,10 +2,15 @@
 // completion, violet marks anything Claude made, and set types keep their own colours.
 //
 // The chosen theme is read synchronously at startup (localStorage, backed by SQLite on native),
-// so module-level styles are built with the right colours. Switching calls applyTheme(), which
-// updates C in place, rebuilds every sheet() and remounts the app.
+// so module-level styles are built with the right colours.
+//
+// On the web (the app ships as a home-screen web app) every colour in C is a CSS variable, so
+// switching theme only rewrites those variables: the browser repaints in one frame and nothing
+// re-renders or remounts. On native, applyTheme() updates C in place, rebuilds every sheet() and
+// the root layout remounts the screens.
 import 'expo-sqlite/localStorage/install';
-import { StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, StyleSheet } from 'react-native';
 
 type Palette = {
   bg: string; surface: string; surface2: string; surface3: string; border: string;
@@ -107,17 +112,31 @@ function stored(): ThemeId {
 }
 
 let currentId: ThemeId = stored();
-export const C: Palette = { ...THEMES[currentId].colors };
-// Colours for superset rails, picked by group number.
-export const SUPERSET_COLORS: string[] = [...THEMES[currentId].supersets];
 
-// Web: paint the page itself (behind the app, under the iPhone status bar and home bar) and the
-// browser's theme colour to match, so no white or grey strips show around the app.
+/** True when colours are CSS variables and a theme switch needs no re-render. */
+export const LIVE_THEME = Platform.OS === 'web' && typeof document !== 'undefined';
+const cssVar = (name: string) => `--gp-${name}`;
+
+export const C: Palette = LIVE_THEME
+  ? (Object.fromEntries(Object.keys(THEMES.volt.colors).map((k) => [k, `var(${cssVar(k)})`])) as Palette)
+  : { ...THEMES[currentId].colors };
+// Colours for superset rails, picked by group number.
+export const SUPERSET_COLORS: string[] = LIVE_THEME
+  ? THEMES.volt.supersets.map((_, i) => `var(${cssVar(`superset${i}`)})`)
+  : [...THEMES[currentId].supersets];
+
+// Web: set the colour variables, and paint the page itself (behind the app, under the iPhone
+// status bar and home bar) and the browser's theme colour to match, so no strips show.
 function paintPage() {
-  if (typeof document === 'undefined') return;
-  document.documentElement.style.backgroundColor = C.bg;
-  if (document.body) document.body.style.backgroundColor = C.bg;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.bg);
+  if (!LIVE_THEME) return;
+  const t = THEMES[currentId];
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(t.colors)) root.style.setProperty(cssVar(k), v);
+  t.supersets.forEach((v, i) => root.style.setProperty(cssVar(`superset${i}`), v));
+  root.style.colorScheme = t.dark ? 'dark' : 'light';
+  root.style.backgroundColor = t.colors.bg;
+  if (document.body) document.body.style.backgroundColor = t.colors.bg;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.colors.bg);
 }
 paintPage();
 
@@ -154,11 +173,20 @@ export function onThemeChange(l: () => void) {
   return () => void listeners.delete(l);
 }
 
+/** Re-renders the caller when the theme changes; returns the current theme id. */
+export function useThemeId() {
+  const [id, setId] = useState(currentId);
+  useEffect(() => onThemeChange(() => setId(currentId)), []);
+  return id;
+}
+
 export function applyTheme(id: ThemeId) {
   if (!(id in THEMES) || id === currentId) return;
   currentId = id;
-  Object.assign(C, THEMES[id].colors);
-  SUPERSET_COLORS.splice(0, SUPERSET_COLORS.length, ...THEMES[id].supersets);
+  if (!LIVE_THEME) {
+    Object.assign(C, THEMES[id].colors);
+    SUPERSET_COLORS.splice(0, SUPERSET_COLORS.length, ...THEMES[id].supersets);
+  }
   try {
     localStorage.setItem(STORE_KEY, id);
   } catch {}
@@ -175,7 +203,7 @@ export function sheet<S extends Styles>(make: () => S & Styles): Readonly<S> {
   let builtFor = -1;
   return new Proxy({} as Readonly<S>, {
     get(_, key) {
-      if (builtFor !== version || !built) {
+      if (!built || (!LIVE_THEME && builtFor !== version)) {
         built = StyleSheet.create(make());
         builtFor = version;
       }
