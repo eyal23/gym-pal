@@ -23,3 +23,4 @@ records and gyms, and adds planned sessions that show up on the app's Today tab 
 Claude talks to the Gym Pal server at `ncrjzzuypvvzvxsrhxea.supabase.co` as you, so it only ever
 sees your own data. It can read your history and add or remove plans; it can't change or delete a
 logged workout. Setup and details: [docs/claude-connector.md](../../docs/claude-connector.md).
+Privacy policy: https://eyal23.github.io/gym-pal/privacy/

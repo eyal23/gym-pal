@@ -72,6 +72,9 @@ Tests: `supabase/tests/connector_test.sql` (database rules and functions, run wi
 `supabase/tests/run.sh`) and `supabase/tests/mcp_handler.test.mjs` (the MCP server,
 `node --experimental-strip-types --test supabase/tests/mcp_handler.test.mjs`).
 
+Privacy policy (also linked from the plugin): https://eyal23.github.io/gym-pal/privacy/ . Its
+source is `app/web/privacy.html`.
+
 ## For the owner: one-time Supabase settings
 
 These are dashboard settings; the connector can't work until they are on.

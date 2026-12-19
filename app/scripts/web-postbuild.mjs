@@ -1,6 +1,6 @@
 // After `expo export --platform web`: turn dist/ into an installable home-screen web app for
 // GitHub Pages. Usage: node scripts/web-postbuild.mjs dist /gym-pal
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [dist = 'dist', base = '/gym-pal'] = process.argv.slice(2);
@@ -9,6 +9,8 @@ const b = base.replace(/\/$/, '');
 copyFileSync('web/sw.js', join(dist, 'sw.js'));
 copyFileSync('web/register-sw.js', join(dist, 'register-sw.js'));
 copyFileSync('web/away.html', join(dist, 'away.html')); // shown in a tab that another tab took over
+mkdirSync(join(dist, 'privacy'), { recursive: true });
+copyFileSync('web/privacy.html', join(dist, 'privacy', 'index.html')); // static privacy policy at /gym-pal/privacy/
 copyFileSync('web/icon-512.png', join(dist, 'icon-512.png'));
 copyFileSync('web/icon-180.png', join(dist, 'apple-touch-icon.png'));
 rmSync(join(dist, 'demo-data.json'), { force: true }); // local demo data never ships

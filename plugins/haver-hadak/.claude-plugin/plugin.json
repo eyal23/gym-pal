@@ -1,7 +1,7 @@
 {
   "name": "haver-hadak",
   "displayName": "Haver Hadak",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Plan strength workouts with Claude: it reads your own training history and records from your workout log and puts planned sessions (kg, rep ranges, set types) straight into the app.",
   "author": {
     "name": "eyal23",
@@ -16,5 +16,6 @@
     "gym"
   ],
   "license": "MIT",
-  "icon": "./.claude-plugin/icon.png"
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://eyal23.github.io/gym-pal/privacy/"
 }

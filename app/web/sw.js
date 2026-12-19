@@ -22,6 +22,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (req.cache === 'only-if-cached' && req.mode !== 'same-origin') return;
+  // Static pages that aren't the app (the privacy policy) must not replace the cached app shell.
+  if (url.pathname.includes('/privacy/')) return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
