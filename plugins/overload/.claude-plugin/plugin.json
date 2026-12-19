@@ -1,8 +1,8 @@
 {
-  "name": "eyalgympal",
-  "displayName": "Gym Pal",
-  "version": "1.0.1",
-  "description": "Plan strength workouts in the Gym Pal app: Claude reads your own training history and records, and puts planned sessions (kg, rep ranges, set types) straight into the app.",
+  "name": "overload",
+  "displayName": "Overload",
+  "version": "1.0.2",
+  "description": "Plan strength workouts with Claude: it reads your own training history and records from your workout log and puts planned sessions (kg, rep ranges, set types) straight into the app.",
   "author": {
     "name": "eyal23",
     "url": "https://github.com/eyal23/gym-pal"

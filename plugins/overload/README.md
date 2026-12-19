@@ -1,20 +1,20 @@
-# Gym Pal for Claude
+# Overload
 
-One package with the Gym Pal connector and the skill that teaches Claude to plan with it.
+One package with the connector to the Gym Pal workout app and the skill that teaches Claude to plan with it.
 
 ## Install
 
 - **claude.ai or the desktop app**: Customize > Plugins > Add > **Add marketplace**, enter
-  `https://github.com/eyal23/gym-pal`, then install **Gym Pal**.
+  `https://github.com/eyal23/gym-pal`, then install **Overload**.
 - **Claude Code**:
 
   ```
-  /plugin install eyalgympal --marketplace eyal23/gym-pal
+  /plugin install overload --marketplace eyal23/gym-pal
   ```
 
 ## Use it
 
-Install the plugin, connect **Gym Pal** on the plugin's Connectors tab, and sign in with your own
+Install the plugin, connect it on the plugin's Connectors tab, and sign in with your own
 Gym Pal account. Then ask Claude to plan your next sessions. Claude reads your recent workouts,
 records and gyms, and adds planned sessions that show up on the app's Today tab after it syncs.
 
