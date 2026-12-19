@@ -1,7 +1,7 @@
 {
   "name": "haver-hadak",
   "displayName": "Haver Hadak",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Plan strength workouts with Claude: it reads your own training history and records from your workout log and puts planned sessions (kg, rep ranges, set types) straight into the app.",
   "author": {
     "name": "eyal23",
