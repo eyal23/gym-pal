@@ -10,7 +10,7 @@ data only. You can read their history and add or remove planned sessions; the ap
 Today tab after its next sync. Logged workouts are read-only to you, always.
 
 If the Gym Pal tools aren't available, the connector isn't connected yet: tell the person to open
-Customize > Plugins > Overload > Connectors and connect it (or add it as a custom connector with the
+Customize > Plugins > Gym Pal Overload Spotter > Connectors and connect it (or add it as a custom connector with the
 address `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/gym-pal-mcp/mcp`), then stop.
 
 ## Tools
