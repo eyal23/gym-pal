@@ -1,14 +1,14 @@
 {
   "name": "eyal23-gym-pal",
-  "description": "Gym Pal Overload Spotter: plan strength workouts with Claude",
+  "description": "Haver Hadak: plan strength workouts with Claude",
   "owner": {
     "name": "eyal23",
     "url": "https://github.com/eyal23"
   },
   "plugins": [
     {
-      "name": "gym-pal-overload-spotter",
-      "source": "./plugins/gym-pal-overload-spotter",
+      "name": "haver-hadak",
+      "source": "./plugins/haver-hadak",
       "description": "Workout-log connector and planning skill in one install"
     }
   ]
