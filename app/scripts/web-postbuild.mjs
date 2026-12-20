@@ -44,8 +44,13 @@ const pageStyle = `<style>
 // Opened from the iPhone home screen, iOS can report a page height that leaves out the status bar,
 // so the app ends short of the bottom edge and a blank strip shows under the tab bar. When the
 // page is shorter than the screen, stretch it to the full screen height.
+// iOS only: on Android the screen height also counts the status bar and the navigation bar, which
+// the home-screen app doesn't get, so stretching to it pushed the tab bar off the bottom edge.
 const fullScreenFix = `<script>
 (function () {
+  var ua = window.navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  if (!ios || /Android/.test(ua)) return;
   var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   if (!standalone) return;
   var fit = function () {
