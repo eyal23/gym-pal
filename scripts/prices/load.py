@@ -366,8 +366,12 @@ def run(args) -> int:
                     n_items = len(rows)
                     if conn:
                         load_store_prices(conn, src.chain_id, store_id, pref, rows)
+                if args.dry_run:
+                    print(f"    newest: {pref and pref.name} / {mref and mref.name}", flush=True)
                 if mref and (args.force or mref.name != have_promos):
                     raw = get(mref.url).content
+                    if args.dry_run:
+                        print(f"    promo file head: {unpack(raw)[:600]!r}", flush=True)
                     size += len(raw)
                     promos = parse_promos(raw, today)
                     n_promos = len(promos)
