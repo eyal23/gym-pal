@@ -11,6 +11,12 @@ https://eyal23.github.io/gym-pal/pantry/ (try it with made-up items: add `?demo`
   (security_invoker, so row level security applies) and the function `pantry_mark_bought`, which
   marks a grocery item bought and adds it to the pantry. Migrations: `20261220114434_pantry_schema.sql`,
   `20261220120504_pantry_api.sql`.
+- **Current and wanted pantry:** the app has three tabs. *Current* is what you have (grouped by place;
+  amount 0 = out of stock, blank = "have some, not counted"). *Wanted* is what you want to always have
+  (`items.wanted`, optional `wanted_quantity`); anything out or below its wanted amount shows under
+  "Need to buy" and goes on the grocery list with the missing amount. *Groceries* is the list, with a
+  "To restock" section from `pantry_restock` (reasons `missing`, `below_wanted`, `low_stock`, `expiring`;
+  `to_buy` = amount to buy). Migration `20261220170939_pantry_wanted.sql`.
 - **Privacy:** each person sees only their own rows. Signed-out visitors and connector (OAuth) tokens
   can't write; nothing is hard-deleted from the app (remove sets `deleted_at`).
 - **Offline:** its own service worker (`pantry/public/sw.js`, scope `/gym-pal/pantry/`) keeps the app

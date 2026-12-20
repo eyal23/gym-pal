@@ -144,3 +144,13 @@ input:focus { border-color: var(--accent); }
 .signin p { margin: 0 0 8px; }
 .logo { font-size: 56px; }
 .banner.demo { background: #1d2a3b; color: #bfdbfe; }
+.badge.warn { background: var(--warn); color: #2b1d00; }
+.intro { margin: 0; padding: 4px 16px 10px; font-size: 14px; }
+.pad-x { padding: 0 12px; }
+.secondary { width: 100%; padding: 12px; border-radius: 12px; background: var(--card); color: var(--accent); font-weight: 600; }
+.ok { color: var(--accent); font-weight: 700; padding: 0 8px; }
+.hint { margin: -4px 0 0; font-size: 12px; color: var(--muted); }
+.check-row { display: flex !important; align-items: center; gap: 10px; font-size: 15px !important; color: var(--text) !important; }
+.check-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+.list.pick .row { cursor: pointer; padding-left: 4px; }
+.sticky-save { position: sticky; bottom: 0; background: var(--card); padding: 12px 0 4px; display: grid; }

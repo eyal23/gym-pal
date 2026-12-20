@@ -6,19 +6,22 @@ const id = () => `demo-${++seq}`;
 const now = () => new Date().toISOString();
 const item = (name, location, quantity = null, unit = null, extra = {}) => ({
   id: id(), name, location, quantity, unit, category: null, expires_on: null, low_stock_threshold: null,
-  notes: null, created_by: 'user', created_at: now(), updated_at: now(), deleted_at: null, ...extra,
+  notes: null, created_by: 'user', created_at: now(), updated_at: now(), deleted_at: null, wanted: false,
+  wanted_quantity: null, ...extra,
 });
 
 const db = {
   pantry_items: [
-    item('Eggs', 'fridge', 6, 'pcs', { low_stock_threshold: 6, category: 'Dairy' }),
+    item('Eggs', 'fridge', 6, 'pcs', { wanted: true, wanted_quantity: 12, category: 'Dairy' }),
+    item('Chicken breast', 'freezer', 0, 'kg', { wanted: true, wanted_quantity: 1 }),
+    item('Salt', 'shelf', null, null, { wanted: true }),
     item('Milk 3%', 'fridge', 1, 'l', { expires_on: day(2), category: 'Dairy' }),
     item('Cottage cheese 5%', 'fridge', 1, null, { expires_on: day(9) }),
     item('Parsley', 'fridge'),
     item('Pargiyot', 'freezer', 600, 'g'),
     item('Green beans', 'freezer'),
     item('Banana', 'counter', 2, 'pcs'),
-    item('Rice', 'shelf', 1, 'kg'),
+    item('Rice', 'shelf', 1, 'kg', { wanted: true, wanted_quantity: 1 }),
     item('Olive oil', 'shelf'),
     item('Cumin', 'shelf'),
   ],
@@ -30,18 +33,23 @@ const g = (name, quantity = null, unit = null) => ({
 });
 db.pantry_grocery_items.push(g('Tomatoes', 1, 'kg'), g('Tahini'), { ...g('Pita'), created_by: 'claude' });
 
+// Same rules as the database view pantry.restock_candidates.
 function restock() {
+  const reason = (i) => {
+    const q = i.quantity === null ? null : Number(i.quantity);
+    if (i.wanted && q === 0) return 'missing';
+    if (i.wanted && i.wanted_quantity !== null && q !== null && q < i.wanted_quantity) return 'below_wanted';
+    if (i.low_stock_threshold !== null && (q ?? 0) <= i.low_stock_threshold) return 'low_stock';
+    if (i.expires_on && i.expires_on <= day(3)) return 'expiring';
+    return null;
+  };
   return db.pantry_items
-    .filter((i) => !i.deleted_at)
-    .filter((i) => {
-      const low = i.low_stock_threshold !== null && Number(i.quantity ?? 0) <= Number(i.low_stock_threshold);
-      const exp = i.expires_on && i.expires_on <= day(3);
-      return low || exp;
-    })
+    .filter((i) => !i.deleted_at && reason(i))
     .filter((i) => !db.pantry_grocery_items.some((x) => x.pantry_item_id === i.id && x.status === 'needed' && !x.deleted_at))
     .map((i) => ({
       ...i,
-      reason: i.low_stock_threshold !== null && Number(i.quantity ?? 0) <= Number(i.low_stock_threshold) ? 'low_stock' : 'expiring',
+      reason: reason(i),
+      to_buy: i.wanted_quantity !== null && Number(i.quantity ?? 0) < i.wanted_quantity ? i.wanted_quantity - Number(i.quantity ?? 0) : null,
     }));
 }
 
@@ -52,6 +60,7 @@ function query(table) {
     order: () => b,
     is: (c, v) => (st.filters.push((r) => r[c] === v), b),
     eq: (c, v) => (st.filters.push((r) => r[c] === v), b),
+    in: (c, vs) => (st.filters.push((r) => vs.includes(r[c])), b),
     or: () => (st.filters.push((r) => r.status === 'needed' || (r.bought_at && Date.now() - Date.parse(r.bought_at) < 7 * 86400000)), b),
     insert: (p) => ((st.op = 'insert'), (st.payload = p), b),
     update: (p) => ((st.op = 'update'), (st.payload = p), b),
@@ -97,6 +106,7 @@ export const demoClient = {
       db.pantry_items.find((i) => !i.deleted_at && i.name.toLowerCase() === gr.name.toLowerCase());
     if (!it) db.pantry_items.push((it = item(gr.name, 'shelf', gr.quantity, gr.unit)));
     else if (gr.quantity !== null) it.quantity = Number(it.quantity ?? 0) + Number(gr.quantity);
+    else if (Number(it.quantity) === 0) it.quantity = null;
     it.deleted_at = null;
     gr.pantry_item_id = it.id;
     return { data: it.id, error: null };

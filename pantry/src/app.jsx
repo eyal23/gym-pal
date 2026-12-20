@@ -11,11 +11,16 @@ import {
   updateGrocery,
   removeGrocery,
   markBought,
+  setWanted,
+  isOut,
+  isShort,
+  toBuy,
   parseQuick,
   fmtQty,
   expiryLabel,
 } from './data.js';
 
+const TITLES = { pantry: 'Current pantry', wanted: 'Wanted pantry', grocery: 'Groceries' };
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 const numOrNull = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(',', '.')));
 const textOrNull = (v) => (v && String(v).trim() ? String(v).trim() : null);
@@ -109,11 +114,13 @@ function Pantry({ email }) {
   }
 
   const needed = data ? data.grocery.filter((g) => g.status === 'needed').length : 0;
+  const onListIds = data ? new Set(data.grocery.filter((g) => g.status === 'needed' && g.pantry_item_id).map((g) => g.pantry_item_id)) : new Set();
+  const shortCount = data ? data.items.filter((i) => isShort(i) && !onListIds.has(i.id)).length : 0;
 
   return (
     <div class="app">
       <header class="top">
-        <h1>{tab === 'pantry' ? 'Pantry' : 'Groceries'}</h1>
+        <h1>{TITLES[tab] || 'Pantry'}</h1>
         <button class="icon" aria-label="Menu" onClick={() => setMenu(!menu)}>⋯</button>
         {menu && (
           <div class="menu" onClick={() => setMenu(false)}>
@@ -137,6 +144,9 @@ function Pantry({ email }) {
         {data && tab === 'pantry' && (
           <PantryTab data={data} run={run} setSheet={setSheet} showToast={showToast} />
         )}
+        {data && tab === 'wanted' && (
+          <WantedTab data={data} run={run} setSheet={setSheet} showToast={showToast} />
+        )}
         {data && tab === 'grocery' && (
           <GroceryTab data={data} run={run} setSheet={setSheet} showToast={showToast} />
         )}
@@ -145,10 +155,16 @@ function Pantry({ email }) {
       {tab === 'pantry' && (
         <button class="fab" aria-label="Add item" onClick={() => setSheet({ kind: 'item' })}>＋</button>
       )}
+      {tab === 'wanted' && (
+        <button class="fab" aria-label="Add wanted item" onClick={() => setSheet({ kind: 'item', wanted: true })}>＋</button>
+      )}
 
       <nav class="tabs">
         <button class={tab === 'pantry' ? 'on' : ''} onClick={() => setTab('pantry')}>
-          <span class="tab-icon">🥫</span>Pantry
+          <span class="tab-icon">🥫</span>Current
+        </button>
+        <button class={tab === 'wanted' ? 'on' : ''} onClick={() => setTab('wanted')}>
+          <span class="tab-icon">⭐</span>Wanted{shortCount > 0 && <span class="badge warn">{shortCount}</span>}
         </button>
         <button class={tab === 'grocery' ? 'on' : ''} onClick={() => setTab('grocery')}>
           <span class="tab-icon">🛒</span>Groceries{needed > 0 && <span class="badge">{needed}</span>}
@@ -158,6 +174,7 @@ function Pantry({ email }) {
       {sheet?.kind === 'item' && (
         <ItemSheet
           row={sheet.row}
+          presetWanted={!!sheet.wanted}
           onClose={() => setSheet(null)}
           onSave={async (fields) => {
             setSheet(null);
@@ -173,7 +190,7 @@ function Pantry({ email }) {
           onAddToList={async () => {
             const row = sheet.row;
             setSheet(null);
-            await run(() => addGrocery({ name: row.name, unit: row.unit, pantry_item_id: row.id }));
+            await run(() => addGrocery({ name: row.name, quantity: toBuy(row), unit: row.unit, pantry_item_id: row.id }));
             showToast(`${row.name} added to the grocery list`);
           }}
           onList={!!(sheet.row && data?.grocery.some((g) => g.pantry_item_id === sheet.row.id && g.status === 'needed'))}
@@ -196,6 +213,18 @@ function Pantry({ email }) {
         />
       )}
 
+      {sheet?.kind === 'pick' && (
+        <PickSheet
+          items={data.items.filter((i) => !i.wanted).sort(byName)}
+          onClose={() => setSheet(null)}
+          onSave={async (ids) => {
+            setSheet(null);
+            if (ids.length) await run(() => setWanted(ids));
+            if (ids.length) showToast(`${ids.length} item${ids.length === 1 ? '' : 's'} added to your wanted pantry`);
+          }}
+        />
+      )}
+
       {toast && (
         <div class="toast">
           <span>{toast.text}</span>
@@ -211,7 +240,7 @@ function Pantry({ email }) {
 // ---------------------------------------------------------------------------
 // Pantry tab: items grouped by where they're kept
 // ---------------------------------------------------------------------------
-function PantryTab({ data, run, setSheet }) {
+function PantryTab({ data, run, setSheet, showToast }) {
   const [q, setQ] = useState('');
   const [collapsed, setCollapsed] = useState(() => JSON.parse(localStorage.getItem('pantry.collapsed') || '{}'));
   useEffect(() => localStorage.setItem('pantry.collapsed', JSON.stringify(collapsed)), [collapsed]);
@@ -222,14 +251,27 @@ function PantryTab({ data, run, setSheet }) {
     return s ? data.items.filter((i) => `${i.name} ${i.category || ''} ${i.notes || ''}`.toLowerCase().includes(s)) : data.items;
   }, [data.items, q]);
 
-  function step(item, delta) {
-    const cur = item.quantity === null ? 0 : Number(item.quantity);
-    const next = Math.max(0, Math.round((cur + delta) * 100) / 100);
-    run(
+  function setQty(item, next) {
+    return run(
       () => updateItem(item.id, { quantity: next }),
       (d) => ({ ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, quantity: next } : i)) }),
     );
   }
+  function step(item, delta) {
+    // A blank amount means "have some": − marks it out, + starts counting at 1.
+    if (item.quantity === null) {
+      if (delta < 0) {
+        setQty(item, 0);
+        showToast(`${item.name} marked as out`, () => setQty(item, null));
+      } else setQty(item, 1);
+      return;
+    }
+    const next = Math.max(0, Math.round((Number(item.quantity) + delta) * 100) / 100);
+    setQty(item, next);
+    if (next === 0) showToast(`${item.name} marked as out`, () => setQty(item, item.quantity));
+  }
+  const present = filtered.filter((i) => !isOut(i));
+  const out = filtered.filter(isOut).sort(byName);
 
   return (
     <div>
@@ -238,7 +280,7 @@ function PantryTab({ data, run, setSheet }) {
       </div>
       {data.items.length === 0 && <p class="center muted">Nothing here yet. Tap ＋ to add your first item.</p>}
       {LOCATIONS.map(({ key, label }) => {
-        const rows = filtered.filter((i) => (i.location || 'other') === key).sort(byName);
+        const rows = present.filter((i) => (i.location || 'other') === key).sort(byName);
         if (rows.length === 0) return null;
         const open = q || !collapsed[key];
         return (
@@ -263,11 +305,7 @@ function PantryTab({ data, run, setSheet }) {
                           {item.category && <span class="muted">{item.category}</span>}
                         </span>
                       </button>
-                      <div class="stepper">
-                        <button aria-label={`Less ${item.name}`} onClick={() => step(item, -1)} disabled={!item.quantity}>−</button>
-                        <span class="qty">{item.quantity === null ? '–' : fmtQty(item.quantity, item.unit)}</span>
-                        <button aria-label={`More ${item.name}`} onClick={() => step(item, 1)}>+</button>
-                      </div>
+                      <Stepper item={item} step={step} />
                     </li>
                   );
                 })}
@@ -276,6 +314,30 @@ function PantryTab({ data, run, setSheet }) {
           </section>
         );
       })}
+      {out.length > 0 && (
+        <section class="group">
+          <button class="group-head" onClick={() => setCollapsed({ ...collapsed, out_open: !collapsed.out_open })}>
+            <span>Out of stock</span>
+            <span class="muted">{out.length} {q || collapsed.out_open ? '▾' : '▸'}</span>
+          </button>
+          {(q || collapsed.out_open) && (
+            <ul class="list">
+              {out.map((item) => (
+                <li key={item.id} class="row">
+                  <button class="row-main" onClick={() => setSheet({ kind: 'item', row: item })}>
+                    <span class="name muted" dir="auto">{item.name}</span>
+                    <span class="meta">
+                      {item.wanted && <span class="tag warn">wanted</span>}
+                      {listed.has(item.id) && <span class="tag list">on list</span>}
+                    </span>
+                  </button>
+                  <Stepper item={item} step={step} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -318,11 +380,12 @@ function GroceryTab({ data, run, setSheet, showToast }) {
     if (toPantry) showToast(`${g.name} is in the pantry now`);
   }
 
+  const restockRow = (r) => ({ name: r.name, quantity: r.to_buy ?? null, unit: r.unit, pantry_item_id: r.id });
   async function addRestock(r) {
-    await run(() => addGrocery({ name: r.name, unit: r.unit, pantry_item_id: r.id }));
+    await run(() => addGrocery(restockRow(r)));
   }
   async function addAllRestock() {
-    await run(() => Promise.all(data.restock.map((r) => addGrocery({ name: r.name, unit: r.unit, pantry_item_id: r.id }))));
+    await run(() => Promise.all(data.restock.map((r) => addGrocery(restockRow(r)))));
   }
 
   return (
@@ -341,7 +404,7 @@ function GroceryTab({ data, run, setSheet, showToast }) {
       {data.restock.length > 0 && (
         <section class="group">
           <div class="group-head static">
-            <span>Running low or expiring</span>
+            <span>To restock</span>
             <button class="link" onClick={addAllRestock}>Add all</button>
           </div>
           <ul class="list">
@@ -350,11 +413,8 @@ function GroceryTab({ data, run, setSheet, showToast }) {
                 <div class="row-main">
                   <span class="name" dir="auto">{r.name}</span>
                   <span class="meta">
-                    {r.reason === 'low_stock' ? (
-                      <span class="tag warn">{r.quantity === null || Number(r.quantity) === 0 ? 'out' : `${fmtQty(r.quantity, r.unit)} left`}</span>
-                    ) : (
-                      <span class="tag bad">{expiryLabel(r.expires_on)?.text}</span>
-                    )}
+                    <RestockReason r={r} />
+                    {r.to_buy !== null && <span class="muted">buy {fmtQty(r.to_buy, r.unit)}</span>}
                   </span>
                 </div>
                 <button class="pill" onClick={() => addRestock(r)}>Add</button>
@@ -420,6 +480,138 @@ function GroceryTab({ data, run, setSheet, showToast }) {
 }
 
 // ---------------------------------------------------------------------------
+// Wanted tab: what you want to always have, and what's short
+// ---------------------------------------------------------------------------
+function WantedTab({ data, run, setSheet, showToast }) {
+  const listed = new Set(data.grocery.filter((g) => g.status === 'needed' && g.pantry_item_id).map((g) => g.pantry_item_id));
+  const wanted = data.items.filter((i) => i.wanted).sort(byName);
+  const short = wanted.filter(isShort);
+  const toAdd = short.filter((i) => !listed.has(i.id));
+  const stocked = wanted.filter((i) => !isShort(i));
+
+  const row = (i) => ({ name: i.name, quantity: toBuy(i), unit: i.unit, pantry_item_id: i.id });
+  async function addAll() {
+    await run(() => Promise.all(toAdd.map((i) => addGrocery(row(i)))));
+    showToast(`${toAdd.length} item${toAdd.length === 1 ? '' : 's'} added to the grocery list`);
+  }
+
+  return (
+    <div>
+      <p class="intro muted">
+        What you want to always have. Anything you're out of or short on goes on the grocery list in one tap.
+      </p>
+      <div class="pad-x">
+        <button class="secondary" onClick={() => setSheet({ kind: 'pick' })}>Pick from your current pantry</button>
+      </div>
+      {wanted.length === 0 && <p class="center muted">Nothing here yet. Pick items above, or tap ＋ for something you don't have yet.</p>}
+      {short.length > 0 && (
+        <section class="group">
+          <div class="group-head static">
+            <span>Need to buy</span>
+            {toAdd.length > 0 && <button class="link" onClick={addAll}>Add all to list</button>}
+          </div>
+          <ul class="list">
+            {short.map((i) => (
+              <li key={i.id} class="row">
+                <button class="row-main" onClick={() => setSheet({ kind: 'item', row: i })}>
+                  <span class="name" dir="auto">{i.name}</span>
+                  <span class="meta"><HaveWant i={i} /></span>
+                </button>
+                {listed.has(i.id) ? (
+                  <span class="tag list">on list</span>
+                ) : (
+                  <button class="pill" onClick={() => run(() => addGrocery(row(i)))}>Add</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {stocked.length > 0 && (
+        <section class="group">
+          <div class="group-head static">
+            <span>Stocked</span>
+            <span class="muted">{stocked.length}</span>
+          </div>
+          <ul class="list">
+            {stocked.map((i) => (
+              <li key={i.id} class="row">
+                <button class="row-main" onClick={() => setSheet({ kind: 'item', row: i })}>
+                  <span class="name" dir="auto">{i.name}</span>
+                  <span class="meta"><HaveWant i={i} /></span>
+                </button>
+                <span class="ok">✓</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function HaveWant({ i }) {
+  const have = isOut(i) ? 'out' : i.quantity === null ? 'have some' : `have ${fmtQty(i.quantity, i.unit)}`;
+  const want = i.wanted_quantity !== null ? `want ${fmtQty(i.wanted_quantity, i.unit)}` : null;
+  return (
+    <>
+      <span class={`tag ${isOut(i) ? 'bad' : isShort(i) ? 'warn' : ''}`}>{have}</span>
+      {want && <span class="muted">{want}</span>}
+    </>
+  );
+}
+
+function RestockReason({ r }) {
+  if (r.reason === 'missing') return <span class="tag bad">out</span>;
+  if (r.reason === 'below_wanted') return <span class="tag warn">have {fmtQty(r.quantity, r.unit)}, want {fmtQty(r.wanted_quantity, r.unit)}</span>;
+  if (r.reason === 'low_stock')
+    return <span class="tag warn">{r.quantity === null || Number(r.quantity) === 0 ? 'out' : `${fmtQty(r.quantity, r.unit)} left`}</span>;
+  return <span class="tag bad">{expiryLabel(r.expires_on)?.text}</span>;
+}
+
+function Stepper({ item, step }) {
+  return (
+    <div class="stepper">
+      <button aria-label={`Less ${item.name}`} onClick={() => step(item, -1)} disabled={isOut(item)}>−</button>
+      <span class="qty">{item.quantity === null ? 'some' : isOut(item) ? 'out' : fmtQty(item.quantity, item.unit)}</span>
+      <button aria-label={`More ${item.name}`} onClick={() => step(item, 1)}>+</button>
+    </div>
+  );
+}
+
+function PickSheet({ items, onClose, onSave }) {
+  const [picked, setPicked] = useState(() => new Set());
+  const toggle = (id) =>
+    setPicked((prev) => {
+      const n = new Set(prev);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  return (
+    <Sheet title="Pick wanted items" onClose={onClose}>
+      <p class="muted small">Tick what you want to always have. You can set amounts on each item after.</p>
+      {items.length === 0 ? (
+        <p class="muted">Everything in your pantry is already wanted.</p>
+      ) : (
+        <ul class="list pick">
+          {items.map((i) => (
+            <li key={i.id} class="row" onClick={() => toggle(i.id)}>
+              <span class={`check ${picked.has(i.id) ? 'on' : ''}`} />
+              <span class="name" dir="auto">{i.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div class="sticky-save">
+        <button class="primary" disabled={picked.size === 0} onClick={() => onSave([...picked])}>
+          {picked.size ? `Add ${picked.size} to wanted pantry` : 'Pick items'}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Sheets (edit forms)
 // ---------------------------------------------------------------------------
 function Sheet({ title, onClose, children }) {
@@ -437,10 +629,12 @@ function Sheet({ title, onClose, children }) {
   );
 }
 
-function ItemSheet({ row, onClose, onSave, onRemove, onAddToList, onList }) {
+function ItemSheet({ row, presetWanted, onClose, onSave, onRemove, onAddToList, onList }) {
   const [f, setF] = useState(() => ({
     name: row?.name ?? '',
-    quantity: row?.quantity ?? '',
+    quantity: row?.quantity ?? (presetWanted ? '0' : ''),
+    wanted: row?.wanted ?? !!presetWanted,
+    wanted_quantity: row?.wanted_quantity ?? '',
     unit: row?.unit ?? '',
     location: row?.location ?? 'fridge',
     category: row?.category ?? '',
@@ -461,10 +655,12 @@ function ItemSheet({ row, onClose, onSave, onRemove, onAddToList, onList }) {
       expires_on: f.expires_on || null,
       low_stock_threshold: numOrNull(f.low_stock_threshold),
       notes: textOrNull(f.notes),
+      wanted: f.wanted,
+      wanted_quantity: f.wanted ? numOrNull(f.wanted_quantity) : null,
     });
   }
   return (
-    <Sheet title={row ? 'Edit item' : 'New item'} onClose={onClose}>
+    <Sheet title={row ? 'Edit item' : presetWanted ? 'New wanted item' : 'New item'} onClose={onClose}>
       <form onSubmit={save} class="form">
         <input dir="auto" placeholder="Name" value={f.name} onInput={set('name')} required autoFocus={!row} />
         <div class="seg">
@@ -473,9 +669,17 @@ function ItemSheet({ row, onClose, onSave, onRemove, onAddToList, onList }) {
           ))}
         </div>
         <div class="two">
-          <label>Amount<input inputmode="decimal" value={f.quantity} onInput={set('quantity')} placeholder="–" /></label>
+          <label>Have now<input inputmode="decimal" value={f.quantity} onInput={set('quantity')} placeholder="some" /></label>
           <label>Unit<input value={f.unit} onInput={set('unit')} placeholder="pcs, g, kg…" list="units" /></label>
         </div>
+        <p class="hint">Leave the amount blank if you don't count it. 0 means you're out.</p>
+        <label class="check-row">
+          <input type="checkbox" checked={f.wanted} onChange={(e) => setF({ ...f, wanted: e.currentTarget.checked })} />
+          <span>Keep in stock (wanted pantry)</span>
+        </label>
+        {f.wanted && (
+          <label>Want to have<input inputmode="decimal" value={f.wanted_quantity} onInput={set('wanted_quantity')} placeholder="any amount" /></label>
+        )}
         <datalist id="units">
           {['pcs', 'g', 'kg', 'ml', 'l', 'pack', 'can', 'bottle', 'jar', 'bag'].map((u) => <option value={u} />)}
         </datalist>
@@ -485,7 +689,7 @@ function ItemSheet({ row, onClose, onSave, onRemove, onAddToList, onList }) {
         </div>
         <label>Category<input dir="auto" value={f.category} onInput={set('category')} placeholder="Dairy, spices…" /></label>
         <label>Notes<input dir="auto" value={f.notes} onInput={set('notes')} /></label>
-        <button class="primary">{row ? 'Save' : 'Add to pantry'}</button>
+        <button class="primary">{row ? 'Save' : presetWanted ? 'Add to wanted pantry' : 'Add to pantry'}</button>
         {row && (
           <div class="actions">
             <button type="button" onClick={onAddToList} disabled={onList}>{onList ? 'On the grocery list' : 'Add to grocery list'}</button>

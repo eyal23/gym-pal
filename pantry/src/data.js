@@ -37,6 +37,9 @@ export const addItem = async (fields) =>
 export const updateItem = async (id, fields) =>
   check(await supabase.from('pantry_items').update(fields).eq('id', id).select().single());
 
+export const setWanted = async (ids, wanted = true) =>
+  check(await supabase.from('pantry_items').update({ wanted }).in('id', ids).select());
+
 export const removeItem = (id) => updateItem(id, { deleted_at: new Date().toISOString() });
 export const restoreItem = (id) => updateItem(id, { deleted_at: null });
 
@@ -50,6 +53,18 @@ export const removeGrocery = (id) => updateGrocery(id, { deleted_at: new Date().
 
 export const markBought = async (id, addToPantry) =>
   check(await supabase.rpc('pantry_mark_bought', { p_grocery_id: id, p_add_to_pantry: addToPantry }));
+
+// Out of stock = amount 0. A blank amount means "have some, not counted".
+export const isOut = (i) => i.quantity !== null && Number(i.quantity) === 0;
+
+// A wanted item is short when it's out, or below the wanted amount.
+export const isShort = (i) =>
+  i.wanted && (isOut(i) || (i.wanted_quantity !== null && i.quantity !== null && Number(i.quantity) < Number(i.wanted_quantity)));
+
+export const toBuy = (i) =>
+  i.wanted_quantity !== null && Number(i.quantity ?? 0) < Number(i.wanted_quantity)
+    ? Math.round((Number(i.wanted_quantity) - Number(i.quantity ?? 0)) * 100) / 100
+    : null;
 
 // "2 kg rice" -> { quantity: 2, unit: 'kg', name: 'rice' }; "6 eggs" -> { quantity: 6, name: 'eggs' }
 const UNITS = /^(kg|g|gr|l|ml|pcs|pc|pack|packs|can|cans|bottle|bottles|bag|bags|box|boxes|jar|jars|x)$/i;
