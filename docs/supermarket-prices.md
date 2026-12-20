@@ -10,11 +10,10 @@ Open
 <https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Supermarket%20prices&connectorUrl=https%3A%2F%2Fncrjzzuypvvzvxsrhxea.supabase.co%2Ffunctions%2Fv1%2Fprices-mcp%2Fmcp>
 (or Customize > Connectors > **Add custom connector**, name `Supermarket prices`, URL
 `https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/prices-mcp/mcp`, advanced settings empty),
-press **Connect**, sign in with your Gym Pal email and password, and press **Allow**. Sign-in is the
-same Supabase Auth OAuth server the Gym Pal connector uses (see claude-connector.md).
+and press **Add**. There's no sign-in.
 
-Then ask things like *"How much is Tnuva cottage 5% at the Shufersal on Ibn Gabirol?"* or *"Price my
-grocery list and tell me which store is cheapest"*.
+Then ask things like *"How much is Tnuva cottage 5% at the Shufersal on Ibn Gabirol?"* or *"Which
+Shufersal is cheapest for milk, eggs and cottage?"*.
 
 ## What it can do (all read-only)
 
@@ -25,7 +24,6 @@ grocery list and tell me which store is cheapest"*.
 | `search_products` | Products matching Hebrew words, a brand or a barcode, with min/max price, cheapest stores and how many stores have a deal |
 | `get_item_prices` | One item at every store, cheapest first, with unit price and its deals (multi-buy, club-only, coupon) |
 | `compare_basket` | A list of item codes + quantities priced per store: total, missing items, items on a deal; cheapest store per item |
-| `get_grocery_list` | Your own open grocery list from the pantry (`pantry.grocery_items`), to price |
 
 Totals use regular shelf prices. Deals are listed separately, because many are for club members,
 need a coupon, or need a minimum quantity or spend.
@@ -51,12 +49,13 @@ GitHub Actions (prices-load.yml, 4x a day)          Supabase project gym-pal
      per tracked store from prices.shufersal.co.il      calls prices_ingest_* (service role only)
    - parses the XML                                    ↓
                                                      schema `prices` (not exposed in the API)
-Claude ──OAuth──> prices-mcp (Edge Function) ──RPC──> public.prices_* (security definer, read-only)
+Claude ─(no sign-in)─> prices-mcp (Edge Function, rate-limited) ──RPC, service role──> public.prices_* (read-only)
 ```
 
 - **Data**: schema `prices` (chains, stores, items, store_prices, promotions, promotion_items,
   load_runs). Public data, nothing per user, apart from Gym Pal's tables and the pantry. RLS is on
-  with no policies; only the `prices_*` SQL functions read or write it. About 80 MB for the Tel Aviv
+  with no policies; only the `prices_*` SQL functions read or write it. `prices.rate_hits` holds the
+  limiter's counters (hashed caller, minute, count; rows older than 3 days are removed). About 80 MB for the Tel Aviv
   stores, well inside the free plan's 500 MB.
 - **Loading**: each run checks every tracked store's newest full price and promo files and loads
   only the ones that changed (Shufersal publishes full files daily, around 03:00). Deals that have
@@ -65,9 +64,17 @@ Claude ──OAuth──> prices-mcp (Edge Function) ──RPC──> public.pri
   `prices-ingest` accepts only tokens GitHub signed for this repository's
   `.github/workflows/prices-load.yml` on `main` (a fork, another workflow or another branch is
   refused). Then it calls `prices_ingest_chain / _store / _run`, which only the service role may run.
-- **Reading**: `prices-mcp` works like `gym-pal-mcp`: it requires a connector (OAuth) token and
-  passes it to the `public.prices_*` functions. Any signed-in Gym Pal account can read prices;
-  `get_grocery_list` only returns the caller's own list.
+- **Reading, no sign-in** (chosen 2026-12-20): anyone with the URL can use `prices-mcp`, so it only
+  offers public price data, never anything per user (no pantry or grocery list). The
+  `public.prices_*` functions are granted to the service role only, which prices-mcp holds, so the
+  public Data API key can't call them directly.
+- **Abuse limits**: every tool call goes through `prices_rate_check`: 30 calls a minute per caller
+  (keyed by a hash of the caller's address; everyone using it through Claude may share Anthropic's
+  addresses) and 3,000 calls a day for everyone together; past that, tools answer "try again later".
+  Requests over 64 KB, batches over 10 messages, searches over 100 characters, baskets over 100 items
+  and more than 50 store keys are refused or cut. What's left exposed: anyone can read the public
+  prices up to those limits, and every request, even a refused one, still counts as an Edge Function
+  invocation (500,000 a month on the free plan). To close it, delete or rename the function.
 - **Freshness**: GitHub may delay scheduled runs, and it pauses scheduled workflows in a repository
   with no activity for 60 days (re-enable it on the Actions tab).
 
