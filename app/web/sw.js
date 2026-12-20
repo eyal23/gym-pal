@@ -24,6 +24,8 @@ self.addEventListener('fetch', (e) => {
   if (req.cache === 'only-if-cached' && req.mode !== 'same-origin') return;
   // Static pages that aren't the app (the privacy policy) must not replace the cached app shell.
   if (url.pathname.includes('/privacy/')) return;
+  // The pantry app (/gym-pal/pantry/) is a separate home-screen app with its own worker.
+  if (url.pathname.includes('/pantry/')) return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

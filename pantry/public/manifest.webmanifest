@@ -1,0 +1,10 @@
+{
+  "name": "Pantry",
+  "short_name": "Pantry",
+  "start_url": "/gym-pal/pantry/",
+  "scope": "/gym-pal/pantry/",
+  "display": "standalone",
+  "background_color": "#0B0C0F",
+  "theme_color": "#0B0C0F",
+  "icons": [{ "src": "/gym-pal/pantry/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
