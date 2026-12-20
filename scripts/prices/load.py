@@ -168,38 +168,52 @@ def parse_prices(data: bytes) -> list[dict]:
 
 
 def parse_promos(data: bytes, today: dt.date) -> list[dict]:
+    """Both layouts in use: the law's (deal terms on <Promotion>, plain <Item> codes) and Shufersal's
+    (<Groups><Group><PromotionItems><PromotionItem> with the deal terms on each item)."""
     out = []
     for _, el in etree.iterparse(io.BytesIO(unpack(data)), events=("end",), recover=True, huge_tree=True):
         if local(el.tag) != "promotion":
             continue
         f = fields(el)
-        items, clubs = [], []
+        items: dict[str, bool] = {}
+        clubs: set[str] = set()
+        deep: dict[str, str] = {}  # first value of each deeper leaf (group or item level terms)
         for c in el.iter():
             t = local(c.tag)
-            if t == "item":
+            if t in ("item", "promotionitem"):
                 cf = fields(c)
-                if cf.get("itemcode"):
-                    items.append((cf["itemcode"].strip(), boolish(cf.get("isgiftitem")) or False))
+                code = cf.get("itemcode", "").strip()
+                if code:
+                    items[code] = items.get(code, False) or bool(boolish(cf.get("isgiftitem")))
+                for k, v in cf.items():
+                    if v:
+                        deep.setdefault(k, v)
             elif t == "clubid" and (c.text or "").strip():
-                clubs.append(c.text.strip())
+                m = re.match(r"\s*(\d+)", c.text)
+                clubs.add(m.group(1) if m else c.text.strip())
+            elif len(c) == 0 and c is not el and (c.text or "").strip():
+                deep.setdefault(t, c.text.strip())
         el.clear()
+        g = lambda k: f.get(k) or deep.get(k)  # noqa: E731
         pid = f.get("promotionid")
-        end = il_time(f.get("promotionenddate"), f.get("promotionendhour"))
-        if not pid or not items:
+        desc = f.get("promotiondescription")
+        end = il_time(f.get("promotionenddatetime")) or il_time(f.get("promotionenddate"), f.get("promotionendhour"))
+        start = il_time(f.get("promotionstartdatetime")) or il_time(f.get("promotionstartdate"), f.get("promotionstarthour"))
+        if not pid or not items or (desc and "טסט" in desc):
             continue
         if end and dt.date.fromisoformat(end[:10]) < today:
             continue
+        intg = lambda k: int(g(k)) if (g(k) or "").isdigit() else None  # noqa: E731
         out.append({
-            "promotion_id": pid, "description": f.get("promotiondescription"),
-            "starts_at": il_time(f.get("promotionstartdate"), f.get("promotionstarthour")), "ends_at": end,
-            "reward_type": int(f["rewardtype"]) if f.get("rewardtype", "").isdigit() else None,
-            "discount_type": int(f["discounttype"]) if f.get("discounttype", "").isdigit() else None,
-            "discount_rate": num(f.get("discountrate")), "discounted_price": num(f.get("discountedprice")),
-            "discounted_price_per_unit": num(f.get("discountedpricepermida")),
-            "min_qty": num(f.get("minqty")), "max_qty": num(f.get("maxqty")),
-            "min_purchase_amount": num(f.get("minpurchaseamnt")), "club_ids": sorted(set(clubs)),
-            "allow_multiple": boolish(f.get("allowmultiplediscounts")), "remarks": f.get("remarks") or None,
-            "items": list(dict(items).items()),
+            "promotion_id": pid, "description": desc, "starts_at": start, "ends_at": end,
+            "reward_type": intg("rewardtype"), "discount_type": intg("discounttype"),
+            "discount_rate": num(g("discountrate")), "discounted_price": num(g("discountedprice")),
+            "discounted_price_per_unit": num(g("discountedpricepermida")),
+            "min_qty": num(g("minqty")), "max_qty": num(g("maxqty")),
+            "min_purchase_amount": num(g("minpurchaseamnt") or g("minpurchaseamount")),
+            "club_ids": sorted(clubs), "allow_multiple": boolish(f.get("allowmultiplediscounts")),
+            "is_coupon": boolish(f.get("additionaliscoupon")), "remarks": f.get("remarks") or None,
+            "items": list(items.items()),
         })
     return out
 
@@ -305,7 +319,7 @@ def load_store_prices(conn, chain_id: str, store_id: str, ref: FileRef, rows: li
 def load_store_promos(conn, chain_id: str, store_id: str, ref: FileRef, promos: list[dict]):
     cols = ["promotion_id", "description", "starts_at", "ends_at", "reward_type", "discount_type", "discount_rate",
             "discounted_price", "discounted_price_per_unit", "min_qty", "max_qty", "min_purchase_amount", "club_ids",
-            "allow_multiple", "remarks", "item_count"]
+            "allow_multiple", "is_coupon", "remarks", "item_count"]
     with conn.cursor() as cur:
         cur.execute("delete from prices.promotions where chain_id = %s and store_id = %s", (chain_id, store_id))
         with cur.copy(f"copy prices.promotions (chain_id, store_id, {', '.join(cols)}) from stdin") as cp:
@@ -370,14 +384,14 @@ def run(args) -> int:
                     print(f"    newest: {pref and pref.name} / {mref and mref.name}", flush=True)
                 if mref and (args.force or mref.name != have_promos):
                     raw = get(mref.url).content
-                    if args.dry_run:
-                        body = unpack(raw)
-                        i = body.find(b"<Promotion>", body.find(b"<Promotion>") + 1)
-                        print("    promo sample: " + body[i:i + 2500].decode("utf-8", "replace").replace("\r\n", " "), flush=True)
                     size += len(raw)
                     promos = parse_promos(raw, today)
                     n_promos = len(promos)
                     n_promo_items = sum(len(p["items"]) for p in promos)
+                    if args.dry_run and promos:
+                        big = sorted(promos, key=lambda p: -len(p["items"]))[:3]
+                        print("    biggest deals: " + "; ".join(f"{p['description']} ({len(p['items'])} items)" for p in big), flush=True)
+                        print("    sample: " + json.dumps({k: v for k, v in promos[len(promos) // 2].items() if k != "items"}, ensure_ascii=False), flush=True)
                     if conn:
                         load_store_promos(conn, src.chain_id, store_id, mref, promos)
                 if conn:

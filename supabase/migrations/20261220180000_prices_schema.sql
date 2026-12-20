@@ -91,6 +91,7 @@ create table prices.promotions (
   min_purchase_amount       numeric,
   club_ids                  text[],   -- 0 everyone, 1 club members, 2 credit-card holders, 3 other
   allow_multiple            boolean,
+  is_coupon                 boolean,   -- needs a coupon (Shufersal app/club coupon)
   remarks                   text,
   item_count                integer,
   primary key (chain_id, store_id, promotion_id),
