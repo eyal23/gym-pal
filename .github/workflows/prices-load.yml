@@ -1,5 +1,6 @@
-# Loads the supermarket price files (Israel's Food Law) into the `prices` schema for the
-# supermarket-prices Claude connector. See docs/supermarket-prices.md.
+# Loads the supermarket price files (Israel's Food Law) for the supermarket-prices Claude connector.
+# The parsed rows go to the prices-ingest Edge Function, which accepts this workflow's GitHub OIDC
+# token, so there's no password or secret to store. See docs/supermarket-prices.md.
 name: Supermarket prices
 on:
   schedule:
@@ -10,12 +11,17 @@ on:
         description: Reload every tracked store, even when its newest file is already loaded
         type: boolean
         default: false
+      dry_run:
+        description: Download and parse only, without writing anything
+        type: boolean
+        default: false
   push:
     branches: [claude/supermarket-prices]
     paths: ['scripts/prices/**', '.github/workflows/prices-load.yml']
 
 permissions:
   contents: read
+  id-token: write # the OIDC token prices-ingest checks
 
 concurrency:
   group: prices-load
@@ -35,13 +41,5 @@ jobs:
       - run: pip install -r scripts/prices/requirements.txt
       - name: Load prices
         env:
-          # A login role that can only write the prices schema (see docs/supermarket-prices.md).
-          DATABASE_URL: ${{ secrets.PRICES_DATABASE_URL }}
-          FORCE: ${{ inputs.force && '--force' || '' }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "No PRICES_DATABASE_URL secret: downloading and parsing only."
-            python scripts/prices/load.py --dry-run --limit 1
-          else
-            python scripts/prices/load.py $FORCE
-          fi
+          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python scripts/prices/load.py $FLAGS

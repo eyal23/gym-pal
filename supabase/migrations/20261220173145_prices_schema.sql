@@ -4,7 +4,7 @@
 -- belongs to a user. The schema is not exposed in the Data API: the loader (GitHub Actions,
 -- scripts/prices/load.py) writes through its own login role, prices_loader, which can touch nothing
 -- else, and the supermarket-prices connector reads through the public.prices_* functions
--- (20261220180100_prices_api.sql). See docs/supermarket-prices.md.
+-- (20261220173359_prices_api.sql). See docs/supermarket-prices.md.
 
 create extension if not exists pg_trgm with schema extensions;
 
@@ -91,7 +91,6 @@ create table prices.promotions (
   min_purchase_amount       numeric,
   club_ids                  text[],   -- 0 everyone, 1 club members, 2 credit-card holders, 3 other
   allow_multiple            boolean,
-  is_coupon                 boolean,   -- needs a coupon (Shufersal app/club coupon)
   remarks                   text,
   item_count                integer,
   primary key (chain_id, store_id, promotion_id),

@@ -5,8 +5,8 @@ Each run: refresh the chain's store list, then for every tracked store download 
 PriceFull and PromoFull files and replace that store's rows. Runs in GitHub Actions
 (.github/workflows/prices-load.yml); see docs/supermarket-prices.md.
 
-  python scripts/prices/load.py --dry-run          # download and parse only, print sizes
-  DATABASE_URL=... python scripts/prices/load.py   # load into the database
+  python scripts/prices/load.py --dry-run   # download and parse only, print counts (runs anywhere)
+  python scripts/prices/load.py             # inside GitHub Actions: deliver to the prices-ingest function
 
 Only Shufersal is enabled: the other big chains' file servers only answer Israeli connections,
 so they need a loader that runs in Israel (see the doc).
@@ -263,76 +263,40 @@ class Shufersal:
 SOURCES = {"shufersal": Shufersal()}
 
 
-# ---------- database ----------
+# ---------- delivery ----------
+# Parsed rows go to the prices-ingest Edge Function. It accepts this run's GitHub Actions OIDC token
+# (no stored password or secret), so the workflow needs `permissions: id-token: write`.
 
-def connect():
-    import psycopg
-
-    url = os.environ["DATABASE_URL"]
-    return psycopg.connect(url, autocommit=False, connect_timeout=30, application_name="prices-loader")
-
-
-SQL_UPSERT_STORES = """
-insert into prices.stores as s (chain_id, store_id, sub_chain_id, sub_chain_name, name, address, city, city_code, zip, store_type, tracked)
-select %(chain_id)s, x.store_id, x.sub_chain_id, x.sub_chain_name, x.name, x.address, x.city, x.city_code, x.zip, x.store_type,
-       coalesce(x.city_code, '') = any(%(cities)s) or coalesce(x.city, '') = any(%(cities)s)
-from jsonb_to_recordset(%(rows)s::jsonb) as x(store_id text, sub_chain_id text, sub_chain_name text, name text, address text,
-     city text, city_code text, zip text, store_type text)
-on conflict (chain_id, store_id) do update set sub_chain_id = excluded.sub_chain_id, sub_chain_name = excluded.sub_chain_name,
-  name = excluded.name, address = excluded.address, city = excluded.city, city_code = excluded.city_code, zip = excluded.zip,
-  store_type = excluded.store_type, seen_at = now(), updated_at = now()
-"""
+INGEST_URL = os.environ.get("PRICES_INGEST_URL", "https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/prices-ingest")
+AUDIENCE = "gym-pal-prices-ingest"
 
 
-def load_store_prices(conn, chain_id: str, store_id: str, ref: FileRef, rows: list[dict]):
-    item_cols = ["item_code", "item_type", "name", "manufacturer", "country", "description", "unit_qty", "quantity",
-                 "unit_of_measure", "is_weighted", "qty_in_package"]
-    price_cols = ["item_code", "price", "unit_price", "allow_discount", "price_updated_at"]
-    with conn.cursor() as cur:
-        cur.execute("create temp table if not exists _items (like prices.items including defaults) on commit delete rows")
-        cur.execute("create temp table if not exists _prices (item_code text, price numeric, unit_price numeric, allow_discount boolean, price_updated_at timestamptz) on commit delete rows")
-        with cur.copy(f"copy _items (chain_id, {', '.join(item_cols)}) from stdin") as cp:
-            for r in rows:
-                cp.write_row([chain_id] + [r[c] for c in item_cols])
-        cur.execute(
-            f"insert into prices.items as i (chain_id, {', '.join(item_cols)}) select chain_id, {', '.join(item_cols)} from _items "
-            "on conflict (chain_id, item_code) do update set "
-            + ", ".join(f"{c} = excluded.{c}" for c in item_cols[1:])
-            + ", updated_at = now() where (" + ", ".join(f"i.{c}" for c in item_cols[1:]) + ") is distinct from ("
-            + ", ".join(f"excluded.{c}" for c in item_cols[1:]) + ")"
-        )
-        with cur.copy(f"copy _prices ({', '.join(price_cols)}) from stdin") as cp:
-            for r in rows:
-                cp.write_row([r[c] for c in price_cols])
-        cur.execute("delete from prices.store_prices where chain_id = %s and store_id = %s", (chain_id, store_id))
-        cur.execute(
-            "insert into prices.store_prices (chain_id, store_id, item_code, price, unit_price, allow_discount, price_updated_at) "
-            "select %s, %s, item_code, price, unit_price, allow_discount, price_updated_at from _prices",
-            (chain_id, store_id),
-        )
-        cur.execute(
-            "update prices.stores set prices_file = %s, prices_loaded_at = now(), item_count = %s where chain_id = %s and store_id = %s",
-            (ref.name, len(rows), chain_id, store_id),
-        )
+class Ingest:
+    def __init__(self):
+        self._token, self._at = None, 0.0
 
+    def token(self) -> str:
+        if self._token and time.time() - self._at < 240:
+            return self._token
+        url, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        if not url or not bearer:
+            raise RuntimeError("No GitHub OIDC token here: run inside GitHub Actions with id-token: write, or use --dry-run")
+        r = requests.get(f"{url}&audience={AUDIENCE}", headers={"Authorization": f"Bearer {bearer}"}, timeout=30)
+        r.raise_for_status()
+        self._token, self._at = r.json()["value"], time.time()
+        return self._token
 
-def load_store_promos(conn, chain_id: str, store_id: str, ref: FileRef, promos: list[dict]):
-    cols = ["promotion_id", "description", "starts_at", "ends_at", "reward_type", "discount_type", "discount_rate",
-            "discounted_price", "discounted_price_per_unit", "min_qty", "max_qty", "min_purchase_amount", "club_ids",
-            "allow_multiple", "is_coupon", "remarks", "item_count"]
-    with conn.cursor() as cur:
-        cur.execute("delete from prices.promotions where chain_id = %s and store_id = %s", (chain_id, store_id))
-        with cur.copy(f"copy prices.promotions (chain_id, store_id, {', '.join(cols)}) from stdin") as cp:
-            for p in promos:
-                cp.write_row([chain_id, store_id] + [len(p["items"]) if c == "item_count" else p[c] for c in cols])
-        with cur.copy("copy prices.promotion_items (chain_id, store_id, promotion_id, item_code, is_gift) from stdin") as cp:
-            for p in promos:
-                for code, gift in p["items"]:
-                    cp.write_row([chain_id, store_id, p["promotion_id"], code, gift])
-        cur.execute(
-            "update prices.stores set promos_file = %s, promos_loaded_at = now(), promo_count = %s where chain_id = %s and store_id = %s",
-            (ref.name, len(promos), chain_id, store_id),
-        )
+    def post(self, route: str, payload: dict):
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+        for i in range(3):
+            r = requests.post(f"{INGEST_URL}/{route}", data=body, timeout=180,
+                              headers={"Authorization": f"Bearer {self.token()}", "Content-Type": "application/json"})
+            if r.status_code < 500 or i == 2:
+                break
+            time.sleep(5 * (i + 1))
+        if r.status_code != 200:
+            raise RuntimeError(f"ingest/{route}: HTTP {r.status_code} {r.text[:300]}")
+        return r.json()
 
 
 # ---------- run ----------
@@ -341,83 +305,57 @@ def run(args) -> int:
     started = now()
     today = dt.datetime.now(IL).date()
     summary: dict = {"chains": {}}
-    conn = None if args.dry_run else connect()
+    ingest = None if args.dry_run else Ingest()
     failures = 0
     for slug, src in SOURCES.items():
         if args.chain and slug not in args.chain:
             continue
-        cs = summary["chains"].setdefault(slug, {"stores": 0, "loaded": 0, "skipped": 0, "failed": []})
+        cs = summary["chains"].setdefault(slug, {"stores": 0, "loaded": 0, "unchanged": 0, "failed": []})
         stores = src.stores()
         cs["stores"] = len(stores)
-        if conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "insert into prices.chains (chain_id, slug, name, name_he) values (%s, %s, %s, %s) "
-                    "on conflict (chain_id) do update set slug = excluded.slug, name = excluded.name, name_he = excluded.name_he",
-                    (src.chain_id, slug, src.name, src.name_he),
-                )
-                cur.execute(SQL_UPSERT_STORES, {"chain_id": src.chain_id, "rows": json.dumps(stores), "cities": list(DEFAULT_TRACKED_CITIES)})
-                cur.execute("select store_id, prices_file, promos_file from prices.stores where chain_id = %s and tracked order by store_id::int", (src.chain_id,))
-                tracked = cur.fetchall()
-            conn.commit()
+        if ingest:
+            tracked = ingest.post("chain", {"chain_id": src.chain_id, "slug": slug, "name": src.name, "name_he": src.name_he,
+                                            "track_cities": sorted(DEFAULT_TRACKED_CITIES), "stores": stores})
         else:
-            tracked = [(s["store_id"], None, None) for s in stores
+            tracked = [{"store_id": s["store_id"]} for s in stores
                        if (s["city_code"] or "") in DEFAULT_TRACKED_CITIES or (s["city"] or "") in DEFAULT_TRACKED_CITIES]
         if args.limit:
             tracked = tracked[: args.limit]
         print(f"{slug}: {len(stores)} stores in the chain file, {len(tracked)} tracked", flush=True)
-        for store_id, have_prices, have_promos in tracked:
-            t0 = time.time()
+        for t in tracked:
+            store_id, t0 = t["store_id"], time.time()
             try:
-                pref = src.newest("prices", store_id)
-                mref = src.newest("promos", store_id)
-                n_items = n_promos = n_promo_items = 0
+                payload: dict = {"chain_id": src.chain_id, "store_id": store_id}
                 size = 0
-                if pref and (args.force or pref.name != have_prices):
+                pref = src.newest("prices", store_id)
+                if pref and (args.force or pref.name != t.get("prices_file")):
                     raw = get(pref.url).content
                     size += len(raw)
-                    rows = parse_prices(raw)
-                    n_items = len(rows)
-                    if conn:
-                        load_store_prices(conn, src.chain_id, store_id, pref, rows)
-                if args.dry_run:
-                    print(f"    newest: {pref and pref.name} / {mref and mref.name}", flush=True)
-                if mref and (args.force or mref.name != have_promos):
+                    payload["prices_file"], payload["items"] = pref.name, parse_prices(raw)
+                mref = src.newest("promos", store_id)
+                if mref and (args.force or mref.name != t.get("promos_file")):
                     raw = get(mref.url).content
                     size += len(raw)
-                    promos = parse_promos(raw, today)
-                    n_promos = len(promos)
-                    n_promo_items = sum(len(p["items"]) for p in promos)
-                    if args.dry_run and promos:
-                        big = sorted(promos, key=lambda p: -len(p["items"]))[:3]
-                        print("    biggest deals: " + "; ".join(f"{p['description']} ({len(p['items'])} items)" for p in big), flush=True)
-                        print("    sample: " + json.dumps({k: v for k, v in promos[len(promos) // 2].items() if k != "items"}, ensure_ascii=False), flush=True)
-                    if conn:
-                        load_store_promos(conn, src.chain_id, store_id, mref, promos)
-                if conn:
-                    conn.commit()
-                if n_items or n_promos:
-                    cs["loaded"] += 1
-                else:
-                    cs["skipped"] += 1
-                print(f"  store {store_id}: {n_items} prices, {n_promos} promos ({n_promo_items} promo items), "
-                      f"{size / 1e6:.1f} MB downloaded, {time.time() - t0:.1f}s", flush=True)
+                    payload["promos_file"], payload["promos"] = mref.name, parse_promos(raw, today)
+                if "items" not in payload and "promos" not in payload:
+                    cs["unchanged"] += 1
+                    print(f"  store {store_id}: unchanged", flush=True)
+                    continue
+                res = ingest.post("store", payload) if ingest else {
+                    "items": len(payload.get("items", [])), "promos": len(payload.get("promos", [])),
+                    "promo_items": sum(len(p["items"]) for p in payload.get("promos", []))}
+                cs["loaded"] += 1
+                print(f"  store {store_id}: {res}, {size / 1e6:.1f} MB downloaded, {time.time() - t0:.1f}s", flush=True)
             except Exception as e:  # keep going; one bad store shouldn't stop the rest
                 failures += 1
-                if conn:
-                    conn.rollback()
                 cs["failed"].append({"store_id": store_id, "error": str(e)[:300]})
                 print(f"  store {store_id}: FAILED {e}", flush=True)
-    if conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into prices.load_runs (started_at, finished_at, ok, summary) values (%s, now(), %s, %s::jsonb)",
-                (started, failures == 0, json.dumps(summary)),
-            )
-        conn.commit()
-        conn.close()
+    ok = failures == 0
+    if ingest:
+        ingest.post("run", {"started_at": started.isoformat(), "ok": ok, "summary": summary})
     print(json.dumps(summary, ensure_ascii=False))
-    return 1 if failures and not any(c["loaded"] or c["skipped"] for c in summary["chains"].values()) else 0
+    loaded_any = any(c["loaded"] or c["unchanged"] for c in summary["chains"].values())
+    return 0 if ok or loaded_any else 1
 
 
 if __name__ == "__main__":

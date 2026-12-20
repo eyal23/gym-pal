@@ -34,7 +34,7 @@ language sql stable set search_path = '' as $$
            'description', p.description, 'discounted_price', p.discounted_price, 'min_qty', p.min_qty,
            'max_qty', p.max_qty, 'discount_rate', p.discount_rate, 'min_purchase_amount', p.min_purchase_amount,
            'for', prices.club_label(p.club_ids), 'ends_at', p.ends_at, 'items_in_deal', p.item_count,
-           'gift', pi.is_gift) order by p.ends_at), '[]'::jsonb)
+           'needs_coupon', p.is_coupon, 'gift', pi.is_gift) order by p.ends_at), '[]'::jsonb)
   from prices.promotion_items pi
   join prices.promotions p using (chain_id, store_id, promotion_id)
   where pi.chain_id = p_chain and pi.store_id = p_store and pi.item_code = p_item
