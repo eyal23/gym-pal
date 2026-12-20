@@ -1,0 +1,47 @@
+# Loads the supermarket price files (Israel's Food Law) into the `prices` schema for the
+# supermarket-prices Claude connector. See docs/supermarket-prices.md.
+name: Supermarket prices
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *' # four times a day; stores whose newest file is already loaded are skipped
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Reload every tracked store, even when its newest file is already loaded
+        type: boolean
+        default: false
+  push:
+    branches: [claude/supermarket-prices]
+    paths: ['scripts/prices/**', '.github/workflows/prices-load.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prices-load
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/prices/requirements.txt
+      - run: pip install -r scripts/prices/requirements.txt
+      - name: Load prices
+        env:
+          # A login role that can only write the prices schema (see docs/supermarket-prices.md).
+          DATABASE_URL: ${{ secrets.PRICES_DATABASE_URL }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "No PRICES_DATABASE_URL secret: downloading and parsing only."
+            python scripts/prices/load.py --dry-run
+          else
+            python scripts/prices/load.py $FORCE
+          fi
