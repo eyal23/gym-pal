@@ -339,8 +339,6 @@ def run(args) -> int:
                     payload["prices_file"], payload["items"] = pref.name, parse_prices(raw)
                     if args.dry_run and payload["items"]:
                         print(f"    sample item: {json.dumps(payload['items'][0], ensure_ascii=False)}", flush=True)
-                        head = unpack(raw)[:1500].decode("utf-8", "replace")
-                        print(f"    raw head: {head}", flush=True)
                 mref = src.newest("promos", store_id)
                 if mref and (args.force or mref.name != t.get("promos_file")):
                     raw = get(mref.url).content
