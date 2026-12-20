@@ -41,5 +41,6 @@ jobs:
       - run: pip install -r scripts/prices/requirements.txt
       - name: Load prices
         env:
-          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ inputs.dry_run && '--dry-run' || '' }}
+          # A push (branch testing) only downloads and parses one store.
+          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ (inputs.dry_run || github.event_name == 'push') && '--dry-run' || '' }} ${{ github.event_name == 'push' && '--limit 1' || '' }}
         run: python scripts/prices/load.py $FLAGS
