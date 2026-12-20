@@ -40,6 +40,8 @@ CITY_CODES = {
 }
 # Newly seen stores in these cities start out tracked (their prices are loaded every run).
 DEFAULT_TRACKED_CITIES = {"5000", "תל אביב", "תל אביב - יפו", "תל אביב-יפו", "תל אביב יפו"}
+# ...except these sub-chains, which aren't grocery stores (Shufersal's Be drugstores).
+SKIP_SUB_CHAINS = {"Be"}
 
 
 def now() -> dt.datetime:
@@ -101,7 +103,8 @@ def il_time(date: str | None, hour: str | None = None) -> str | None:
     s = date.strip().replace("T", " ")
     if hour and len(s) <= 10:
         s = f"{s} {hour.strip()}"
-    fmts = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y%m%d%H%M%S", "%Y%m%d%H%M", "%Y%m%d", "%d/%m/%Y %H:%M", "%d/%m/%Y")
+    fmts = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y/%m/%d",
+            "%Y%m%d%H%M%S", "%Y%m%d%H%M", "%Y%m%d", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y", "%d.%m.%Y %H:%M", "%d.%m.%Y")
     for cand in dict.fromkeys((s, s[:19], s[:16], s[:14], s[:12], s[:10], s[:8])):
         for fmt in fmts:
             if len(dt.datetime(2000, 10, 10, 10, 10, 10).strftime(fmt)) != len(cand):
@@ -162,7 +165,7 @@ def parse_prices(data: bytes) -> list[dict]:
             "is_weighted": boolish(f.get("bisweighted") or f.get("biswighted")),
             "qty_in_package": f.get("qtyinpackage"), "price": price,
             "unit_price": num(f.get("unitofmeasureprice")), "allow_discount": boolish(f.get("allowdiscount")),
-            "price_updated_at": il_time(f.get("priceupdatedate")),
+            "price_updated_at": il_time(f.get("priceupdatedate")) or il_time(f.get("priceupdatetime")),
         })
     return rows
 
@@ -315,10 +318,12 @@ def run(args) -> int:
         cs["stores"] = len(stores)
         if ingest:
             tracked = ingest.post("chain", {"chain_id": src.chain_id, "slug": slug, "name": src.name, "name_he": src.name_he,
-                                            "track_cities": sorted(DEFAULT_TRACKED_CITIES), "stores": stores})
+                                            "track_cities": sorted(DEFAULT_TRACKED_CITIES),
+                                            "skip_sub_chains": sorted(SKIP_SUB_CHAINS), "stores": stores})
         else:
             tracked = [{"store_id": s["store_id"]} for s in stores
-                       if (s["city_code"] or "") in DEFAULT_TRACKED_CITIES or (s["city"] or "") in DEFAULT_TRACKED_CITIES]
+                       if ((s["city_code"] or "") in DEFAULT_TRACKED_CITIES or (s["city"] or "") in DEFAULT_TRACKED_CITIES)
+                       and (s["sub_chain_name"] or "") not in SKIP_SUB_CHAINS]
         if args.limit:
             tracked = tracked[: args.limit]
         print(f"{slug}: {len(stores)} stores in the chain file, {len(tracked)} tracked", flush=True)
@@ -332,6 +337,10 @@ def run(args) -> int:
                     raw = get(pref.url).content
                     size += len(raw)
                     payload["prices_file"], payload["items"] = pref.name, parse_prices(raw)
+                    if args.dry_run and payload["items"]:
+                        print(f"    sample item: {json.dumps(payload['items'][0], ensure_ascii=False)}", flush=True)
+                        head = unpack(raw)[:1500].decode("utf-8", "replace")
+                        print(f"    raw head: {head}", flush=True)
                 mref = src.newest("promos", store_id)
                 if mref and (args.force or mref.name != t.get("promos_file")):
                     raw = get(mref.url).content
