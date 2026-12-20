@@ -41,7 +41,7 @@ jobs:
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "No PRICES_DATABASE_URL secret: downloading and parsing only."
-            python scripts/prices/load.py --dry-run --limit 2
+            python scripts/prices/load.py --dry-run --limit 1
           else
             python scripts/prices/load.py $FORCE
           fi

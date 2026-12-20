@@ -371,7 +371,9 @@ def run(args) -> int:
                 if mref and (args.force or mref.name != have_promos):
                     raw = get(mref.url).content
                     if args.dry_run:
-                        print(f"    promo file head: {unpack(raw)[:600]!r}", flush=True)
+                        body = unpack(raw)
+                        i = body.find(b"<Promotion>", body.find(b"<Promotion>") + 1)
+                        print("    promo sample: " + body[i:i + 2500].decode("utf-8", "replace").replace("\r\n", " "), flush=True)
                     size += len(raw)
                     promos = parse_promos(raw, today)
                     n_promos = len(promos)
