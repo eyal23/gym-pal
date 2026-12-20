@@ -1,17 +1,23 @@
 // Supermarket prices connector: a remote MCP server (Streamable HTTP, stateless, JSON responses).
 //
 // Looks up the prices that large Israeli chains must publish under the Food Law (sec. 30), loaded
-// into the `prices` schema by scripts/prices/load.py. Sign-in works exactly like the Gym Pal
-// connector (gym-pal-mcp): Supabase Auth's OAuth 2.1 server, with the person's own token checked on
-// every request and passed to the database. Every tool calls one SQL function
-// (supabase/migrations/*_prices_api.sql); they read public price data only, plus the caller's own
-// grocery list. No service-role key is used here.
+// into the `prices` schema by scripts/prices/load.py.
+//
+// No sign-in (the owner's choice): the data is public, so anyone with the URL can use it. In return,
+// every tool is read-only and reads public price data only (no per-user data at all), each tool call
+// is counted by prices_rate_check (per caller per minute, and for everyone per day), and requests
+// and arguments are size-capped. The SQL functions (supabase/migrations/*_prices_open_connector.sql)
+// can only be called with the service role, so the Data API's public key can't reach them directly.
 
 export interface Env {
   supabaseUrl: string; // https://<ref>.supabase.co
-  apiKey: string; // publishable / anon key
+  serviceKey: string; // service role / secret key (never leaves this function)
   fetch?: typeof fetch;
+  perMinute?: number; // tool calls per caller per minute
+  perDay?: number; // tool calls for everyone per day
 }
+
+const MAX_BODY = 64 * 1024;
 
 const SERVER_NAME = 'supermarket-prices';
 const SERVER_VERSION = '1.0.0';
@@ -24,7 +30,7 @@ Product names are in Hebrew, so search in Hebrew (e.g. "חלב 3%", "קוטג'",
 Typical flow: search_products for each item, pick the right item_code, then compare_basket with those codes,
 or get_item_prices for one item's price at every store with its current deals.
 Store keys look like "shufersal-322"; list_stores finds them. Deals are often for club members or need a coupon: say so when you quote them.
-Items sold by weight are priced per kg.`;
+Items sold by weight are priced per kg. Calls are rate-limited; if a call says so, wait a minute.`;
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
@@ -139,15 +145,6 @@ export const TOOLS: Tool[] = [
     rpc: 'prices_basket',
     args: (i) => ({ p_items: i.items, p_stores: i.stores ?? null }),
   },
-  {
-    name: 'get_grocery_list',
-    title: 'My grocery list',
-    description: "The signed-in person's open grocery list from their pantry (names, quantities, notes), to price with search_products and compare_basket.",
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: RO,
-    rpc: 'prices_grocery_list',
-    args: () => ({}),
-  },
 ];
 
 const CORS = {
@@ -161,65 +158,29 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS, ...headers } });
 }
 
-// The server answers at two addresses: .../prices-mcp and .../prices-mcp/mcp (the one in the
-// setup guide). Each is its own OAuth resource, so the metadata names the address Claude was given.
+// The server answers at .../prices-mcp and .../prices-mcp/mcp (the one in the setup guide).
 const PATHS = ['', '/mcp'];
 
 /** Which of PATHS this request is for (null for anything else). */
 export function mcpPath(pathname: string): string | null {
   const after = pathname.replace(/\/+$/, '').split(`/${FUNCTION_NAME}`)[1];
   if (after === undefined) return null;
-  const p = after.replace(/\/\.well-known\/oauth-protected-resource$/, '');
-  return PATHS.includes(p) ? p : null;
+  return PATHS.includes(after) ? after : null;
 }
 
-export function urls(env: Env, path = '') {
-  const base = env.supabaseUrl.replace(/\/$/, '');
-  const resource = `${base}/functions/v1/${FUNCTION_NAME}${path}`;
-  return { resource, metadata: `${resource}/.well-known/oauth-protected-resource`, issuer: `${base}/auth/v1` };
+function headers(env: Env): Record<string, string> {
+  const h: Record<string, string> = { apikey: env.serviceKey, 'Content-Type': 'application/json' };
+  if (env.serviceKey.startsWith('ey')) h.Authorization = `Bearer ${env.serviceKey}`; // legacy service_role JWT
+  return h;
 }
 
-function unauthorized(env: Env, path: string, error?: string, description?: string): Response {
-  const { metadata } = urls(env, path);
-  let challenge = `Bearer resource_metadata="${metadata}"`;
-  if (error) challenge += `, error="${error}"`;
-  if (description) challenge += `, error_description="${description}"`;
-  return json({ error: error ?? 'unauthorized', error_description: description ?? 'Sign in with your Gym Pal account' }, 401, {
-    'WWW-Authenticate': challenge,
-  });
-}
-
-function decodeClaims(token: string): Record<string, unknown> | null {
-  try {
-    const part = token.split('.')[1];
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
-  } catch {
-    return null;
-  }
-}
-
-/** Checks the token with Supabase Auth. Returns the user id, or null when it isn't a valid connector token. */
-async function verify(env: Env, token: string): Promise<{ ok: true; userId: string } | { ok: false; reason: string }> {
-  const f = env.fetch ?? fetch;
-  const claims = decodeClaims(token);
-  if (!claims) return { ok: false, reason: 'Malformed token' };
-  if (!claims.client_id) return { ok: false, reason: 'Sign in through the connector' };
-  const res = await f(`${env.supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
-    headers: { apikey: env.apiKey, Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) return { ok: false, reason: 'Token expired or revoked' };
-  const user = (await res.json()) as { id?: string };
-  if (!user.id || user.id !== claims.sub) return { ok: false, reason: 'Token does not match a user' };
-  return { ok: true, userId: user.id };
-}
-
-async function callRpc(env: Env, token: string, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; data: unknown }> {
+async function callRpc(env: Env, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; data: unknown }> {
   const f = env.fetch ?? fetch;
   const res = await f(`${env.supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
     method: 'POST',
-    headers: { apikey: env.apiKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: headers(env),
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(15000),
   });
   const text = await res.text();
   let data: unknown = text;
@@ -231,6 +192,13 @@ async function callRpc(env: Env, token: string, fn: string, args: Record<string,
   return { ok: res.ok, data };
 }
 
+/** A short hash of the caller's address, so the limiter never stores the address itself. */
+export async function callerKey(req: Request): Promise<string> {
+  const ip = (req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`prices-mcp:${ip}`));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 type RpcRequest = { jsonrpc: '2.0'; id?: string | number | null; method: string; params?: any };
 
 function rpcResult(id: RpcRequest['id'], result: unknown) {
@@ -240,7 +208,7 @@ function rpcError(id: RpcRequest['id'], code: number, message: string) {
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
 }
 
-async function handleMessage(env: Env, token: string, msg: RpcRequest): Promise<unknown | null> {
+async function handleMessage(env: Env, caller: string, msg: RpcRequest): Promise<unknown | null> {
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(msg?.id ?? null, -32600, 'Invalid request');
   const isNotification = msg.id === undefined;
 
@@ -264,7 +232,15 @@ async function handleMessage(env: Env, token: string, msg: RpcRequest): Promise<
       const tool = TOOLS.find((t) => t.name === msg.params?.name);
       if (!tool) return rpcError(msg.id, -32602, `Unknown tool: ${msg.params?.name}`);
       const input = (msg.params?.arguments ?? {}) as Record<string, any>;
-      const { ok, data } = await callRpc(env, token, tool.rpc, tool.args(input));
+      const gate = await callRpc(env, 'prices_rate_check', { p_client: caller, p_per_minute: env.perMinute ?? 30, p_per_day: env.perDay ?? 3000 });
+      const g = gate.data as { ok?: boolean; reason?: string };
+      if (!gate.ok || !g?.ok) {
+        const text = g?.reason === 'daily'
+          ? 'The daily limit for this connector is used up. Try again tomorrow.'
+          : gate.ok ? 'Too many calls in the last minute. Wait a minute and try again.' : 'The price service is busy. Try again shortly.';
+        return rpcResult(msg.id, { content: [{ type: 'text', text }], isError: true });
+      }
+      const { ok, data } = await callRpc(env, tool.rpc, tool.args(input));
       if (!ok) {
         const message = (data as { message?: string })?.message ?? (typeof data === 'string' ? data : 'Request failed');
         return rpcResult(msg.id, { content: [{ type: 'text', text: message }], isError: true });
@@ -290,41 +266,26 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const path = mcpPath(url.pathname);
   if (path === null) return json({ error: 'Not found' }, 404);
-  const { resource, issuer } = urls(env, path);
-
-  // Protected resource metadata (RFC 9728): tells Claude which authorization server to use.
-  if (url.pathname.endsWith('/.well-known/oauth-protected-resource')) {
-    return json({
-      resource,
-      authorization_servers: [issuer],
-      scopes_supported: ['email'],
-      bearer_methods_supported: ['header'],
-      resource_name: 'Supermarket prices',
-      resource_documentation: 'https://github.com/eyal23/gym-pal/blob/main/docs/supermarket-prices.md',
-    }, 200, { 'Cache-Control': 'no-store' });
-  }
-
-  const auth = req.headers.get('authorization') ?? '';
-  const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim();
-  if (!token) return unauthorized(env, path);
-  const v = await verify(env, token);
-  if (!v.ok) return unauthorized(env, path, 'invalid_token', v.reason);
-
   if (req.method === 'GET') return json({ error: 'This server does not offer an SSE stream; use POST.' }, 405, { Allow: 'POST' });
   if (req.method === 'DELETE') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY) return json(rpcError(null, -32600, 'Request too large'), 413);
+  const caller = await callerKey(req);
 
   let body: unknown;
   try {
-    body = await req.json();
+    const text = await req.text();
+    if (text.length > MAX_BODY) return json(rpcError(null, -32600, 'Request too large'), 413);
+    body = JSON.parse(text);
   } catch {
     return json(rpcError(null, -32700, 'Parse error'), 400);
   }
 
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => handleMessage(env, token, m)))).filter((r) => r !== null);
+    if (body.length > 10) return json(rpcError(null, -32600, 'Too many messages in one batch'), 400);
+    const out = (await Promise.all(body.map((m) => handleMessage(env, caller, m)))).filter((r) => r !== null);
     return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
   }
-  const out = await handleMessage(env, token, body as RpcRequest);
+  const out = await handleMessage(env, caller, body as RpcRequest);
   return out === null ? new Response(null, { status: 202, headers: CORS }) : json(out);
 }
