@@ -348,9 +348,21 @@ def run(args) -> int:
                     cs["unchanged"] += 1
                     print(f"  store {store_id}: unchanged", flush=True)
                     continue
-                res = ingest.post("store", payload) if ingest else {
-                    "items": len(payload.get("items", [])), "promos": len(payload.get("promos", [])),
-                    "promo_items": sum(len(p["items"]) for p in payload.get("promos", []))}
+                # Prices and promotions go in separate calls, so each stays well inside the database's
+                # statement time limit for the bigger stores.
+                res = {}
+                for part in ("items", "promos"):
+                    if part not in payload:
+                        continue
+                    body = {"chain_id": src.chain_id, "store_id": store_id,
+                            ("prices_file" if part == "items" else "promos_file"): payload["prices_file" if part == "items" else "promos_file"],
+                            part: payload[part]}
+                    if ingest:
+                        res.update({k: v for k, v in ingest.post("store", body).items() if v is not None})
+                    elif part == "items":
+                        res["items"] = len(payload["items"])
+                    else:
+                        res.update(promos=len(payload["promos"]), promo_items=sum(len(p["items"]) for p in payload["promos"]))
                 cs["loaded"] += 1
                 print(f"  store {store_id}: {res}, {size / 1e6:.1f} MB downloaded, {time.time() - t0:.1f}s", flush=True)
             except Exception as e:  # keep going; one bad store shouldn't stop the rest
