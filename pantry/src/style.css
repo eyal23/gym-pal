@@ -154,3 +154,11 @@ input:focus { border-color: var(--accent); }
 .check-row input { width: 22px; height: 22px; accent-color: var(--accent); }
 .list.pick .row { cursor: pointer; padding-left: 4px; }
 .sticky-save { position: sticky; bottom: 0; background: var(--card); padding: 12px 0 4px; display: grid; }
+.chips { display: flex; gap: 6px; padding: 0 12px 4px; overflow-x: auto; }
+.chips button { flex: none; padding: 7px 12px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 14px; font-weight: 600; }
+.chips button.on { background: var(--accent); color: var(--accent-ink); }
+.tag.keep { color: var(--accent); background: rgba(74, 222, 128, 0.12); }
+.kind-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kind-pick button { text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--card2); border: 2px solid transparent; display: grid; gap: 2px; }
+.kind-pick button span { font-size: 12px; color: var(--muted); }
+.kind-pick button.on { border-color: var(--accent); }
