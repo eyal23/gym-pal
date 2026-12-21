@@ -14,11 +14,8 @@ export interface Env {
 export const ISSUER = 'https://token.actions.githubusercontent.com';
 export const AUDIENCE = 'gym-pal-prices-ingest';
 export const REPOSITORY = 'eyal23/gym-pal';
-// Workflow file and branches whose runs may write. The feature branch is here only until the merge.
-export const WORKFLOW_REFS = [
-  'eyal23/gym-pal/.github/workflows/prices-load.yml@refs/heads/main',
-  'eyal23/gym-pal/.github/workflows/prices-load.yml@refs/heads/claude/supermarket-prices',
-];
+// The workflow file and branch whose runs may write.
+export const WORKFLOW_REFS = ['eyal23/gym-pal/.github/workflows/prices-load.yml@refs/heads/main'];
 const ROUTES: Record<string, string> = { chain: 'prices_ingest_chain', store: 'prices_ingest_store', run: 'prices_ingest_run' };
 const MAX_BODY = 12 * 1024 * 1024;
 

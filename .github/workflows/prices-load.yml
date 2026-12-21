@@ -15,9 +15,6 @@ on:
         description: Download and parse only, without writing anything
         type: boolean
         default: false
-  push:
-    branches: [claude/supermarket-prices]
-    paths: ['scripts/prices/**', '.github/workflows/prices-load.yml']
 
 permissions:
   contents: read
@@ -41,16 +38,5 @@ jobs:
       - run: pip install -r scripts/prices/requirements.txt
       - name: Load prices
         env:
-          # A push (branch testing) only downloads and parses one store.
-          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ (inputs.dry_run || github.event_name == 'push') && '--dry-run' || '' }} ${{ github.event_name == 'push' && '--limit 1' || '' }}
+          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ inputs.dry_run && '--dry-run' || '' }}
         run: python scripts/prices/load.py $FLAGS
-      - name: Smoke-test the connector (branch pushes only)
-        if: github.event_name == 'push'
-        run: |
-          URL=https://ncrjzzuypvvzvxsrhxea.supabase.co/functions/v1/prices-mcp/mcp
-          post() { curl -sS -m 30 -X POST "$URL" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d "$1"; echo; }
-          post '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' | head -c 300; echo
-          post '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | python3 -c "import json,sys; print([t['name'] for t in json.load(sys.stdin)['result']['tools']])"
-          post '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_products","arguments":{"query":"במבה","limit":2}}}' | head -c 600; echo
-          post '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"prices_status","arguments":{}}}' | head -c 400; echo
-          curl -sS -o /dev/null -w 'oauth metadata: HTTP %{http_code}\n' "$URL/.well-known/oauth-protected-resource"
