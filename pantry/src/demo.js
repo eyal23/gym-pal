@@ -15,7 +15,9 @@ const db = {
     item('Eggs', 'fridge', 6, 'pcs', { wanted: true, wanted_quantity: 12, category: 'Dairy' }),
     item('Chicken breast', 'freezer', 0, 'kg', { wanted: true, wanted_quantity: 1 }),
     item('Salt', 'shelf', null, null, { wanted: true }),
-    item('Milk 3%', 'fridge', 1, 'l', { expires_on: day(2), category: 'Dairy' }),
+    item('Milk 3%', 'fridge', 1, 'l', { expires_on: day(2), category: 'Dairy', wanted: true }),
+    item('Sweet cream', 'fridge', 0, null),
+    item('Fresh basil', 'fridge', 1, 'bunch', { expires_on: day(1) }),
     item('Cottage cheese 5%', 'fridge', 1, null, { expires_on: day(9) }),
     item('Parsley', 'fridge'),
     item('Pargiyot', 'freezer', 600, 'g'),
@@ -40,7 +42,7 @@ function restock() {
     if (i.wanted && q === 0) return 'missing';
     if (i.wanted && i.wanted_quantity !== null && q !== null && q < i.wanted_quantity) return 'below_wanted';
     if (i.low_stock_threshold !== null && (q ?? 0) <= i.low_stock_threshold) return 'low_stock';
-    if (i.expires_on && i.expires_on <= day(3)) return 'expiring';
+    if (i.wanted && i.expires_on && i.expires_on <= day(3)) return 'expiring';
     return null;
   };
   return db.pantry_items

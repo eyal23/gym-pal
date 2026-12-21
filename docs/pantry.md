@@ -17,6 +17,11 @@ https://eyal23.github.io/gym-pal/pantry/ (try it with made-up items: add `?demo`
   "Need to buy" and goes on the grocery list with the missing amount. *Groceries* is the list, with a
   "To restock" section from `pantry_restock` (reasons `missing`, `below_wanted`, `low_stock`, `expiring`;
   `to_buy` = amount to buy). Migration `20261220170939_pantry_wanted.sql`.
+- **Staples vs on demand:** `wanted = true` is a staple (keep in pantry); `wanted = false` is bought on
+  demand for a dish. Only staples come back to the grocery list when they run out, run short or are
+  about to expire (`20261221185224_pantry_on_demand.sql`). The Current tab filters by kind (All /
+  Keep stocked / On demand) and splits empty items into "Staples you're out of" and "Used up
+  (on demand)", which you can remove. The item sheet asks "Keep in pantry" or "Buy on demand".
 - **Privacy:** each person sees only their own rows. Signed-out visitors and connector (OAuth) tokens
   can't write; nothing is hard-deleted from the app (remove sets `deleted_at`).
 - **Offline:** its own service worker (`pantry/public/sw.js`, scope `/gym-pal/pantry/`) keeps the app

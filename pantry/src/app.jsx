@@ -220,7 +220,7 @@ function Pantry({ email }) {
           onSave={async (ids) => {
             setSheet(null);
             if (ids.length) await run(() => setWanted(ids));
-            if (ids.length) showToast(`${ids.length} item${ids.length === 1 ? '' : 's'} added to your wanted pantry`);
+            if (ids.length) showToast(`${ids.length} item${ids.length === 1 ? '' : 's'} set to keep in pantry`);
           }}
         />
       )}
@@ -262,23 +262,45 @@ function PantryTab({ data, run, setSheet, showToast }) {
     if (item.quantity === null) {
       if (delta < 0) {
         setQty(item, 0);
-        showToast(`${item.name} marked as out`, () => setQty(item, null));
+        showToast(`${item.name} ${item.wanted ? 'marked as out' : 'used up'}`, () => setQty(item, null));
       } else setQty(item, 1);
       return;
     }
     const next = Math.max(0, Math.round((Number(item.quantity) + delta) * 100) / 100);
     setQty(item, next);
-    if (next === 0) showToast(`${item.name} marked as out`, () => setQty(item, item.quantity));
+    if (next === 0) showToast(`${item.name} ${item.wanted ? 'marked as out' : 'used up'}`, () => setQty(item, item.quantity));
   }
-  const present = filtered.filter((i) => !isOut(i));
-  const out = filtered.filter(isOut).sort(byName);
+  const [kind, setKind] = useState(() => localStorage.getItem('pantry.kind') || 'all');
+  useEffect(() => localStorage.setItem('pantry.kind', kind), [kind]);
+  const shown = filtered.filter((i) => kind === 'all' || (kind === 'keep' ? i.wanted : !i.wanted));
+  const present = shown.filter((i) => !isOut(i));
+  const stapleOut = shown.filter((i) => isOut(i) && i.wanted).sort(byName);
+  const usedUp = shown.filter((i) => isOut(i) && !i.wanted).sort(byName);
+  const keepCount = filtered.filter((i) => i.wanted).length;
+
+  async function remove(item) {
+    await run(() => removeItem(item.id), (d) => ({ ...d, items: d.items.filter((i) => i.id !== item.id) }));
+    showToast(`Removed ${item.name}`, () => run(() => restoreItem(item.id)));
+  }
 
   return (
     <div>
       <div class="search">
         <input type="search" placeholder={`Search ${data.items.length} items`} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       </div>
+      <div class="chips">
+        {[
+          ['all', `All ${filtered.length}`],
+          ['keep', `Keep stocked ${keepCount}`],
+          ['demand', `On demand ${filtered.length - keepCount}`],
+        ].map(([k, label]) => (
+          <button class={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{label}</button>
+        ))}
+      </div>
       {data.items.length === 0 && <p class="center muted">Nothing here yet. Tap ＋ to add your first item.</p>}
+      {data.items.length > 0 && shown.length === 0 && (
+        <p class="center muted">{kind === 'keep' ? 'No staples yet. Open an item and choose Keep in pantry.' : 'Nothing bought on demand right now.'}</p>
+      )}
       {LOCATIONS.map(({ key, label }) => {
         const rows = present.filter((i) => (i.location || 'other') === key).sort(byName);
         if (rows.length === 0) return null;
@@ -299,6 +321,7 @@ function PantryTab({ data, run, setSheet, showToast }) {
                       <button class="row-main" onClick={() => setSheet({ kind: 'item', row: item })}>
                         <span class="name" dir="auto">{item.name}</span>
                         <span class="meta">
+                          {kind === 'all' && <KindTag item={item} />}
                           {low && <span class="tag warn">low</span>}
                           {exp && <span class={`tag ${exp.tone}`}>{exp.text}</span>}
                           {listed.has(item.id) && <span class="tag list">on list</span>}
@@ -314,24 +337,42 @@ function PantryTab({ data, run, setSheet, showToast }) {
           </section>
         );
       })}
-      {out.length > 0 && (
+      {stapleOut.length > 0 && (
+        <section class="group">
+          <div class="group-head static">
+            <span>Staples you're out of</span>
+            <span class="muted">{stapleOut.length}</span>
+          </div>
+          <ul class="list">
+            {stapleOut.map((item) => (
+              <li key={item.id} class="row">
+                <button class="row-main" onClick={() => setSheet({ kind: 'item', row: item })}>
+                  <span class="name muted" dir="auto">{item.name}</span>
+                  <span class="meta">
+                    {listed.has(item.id) ? <span class="tag list">on list</span> : <span class="tag bad">out</span>}
+                  </span>
+                </button>
+                <Stepper item={item} step={step} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {usedUp.length > 0 && (
         <section class="group">
           <button class="group-head" onClick={() => setCollapsed({ ...collapsed, out_open: !collapsed.out_open })}>
-            <span>Out of stock</span>
-            <span class="muted">{out.length} {q || collapsed.out_open ? '▾' : '▸'}</span>
+            <span>Used up (on demand)</span>
+            <span class="muted">{usedUp.length} {q || collapsed.out_open ? '▾' : '▸'}</span>
           </button>
           {(q || collapsed.out_open) && (
             <ul class="list">
-              {out.map((item) => (
+              {usedUp.map((item) => (
                 <li key={item.id} class="row">
                   <button class="row-main" onClick={() => setSheet({ kind: 'item', row: item })}>
                     <span class="name muted" dir="auto">{item.name}</span>
-                    <span class="meta">
-                      {item.wanted && <span class="tag warn">wanted</span>}
-                      {listed.has(item.id) && <span class="tag list">on list</span>}
-                    </span>
+                    {listed.has(item.id) && <span class="meta"><span class="tag list">on list</span></span>}
                   </button>
-                  <Stepper item={item} step={step} />
+                  <button class="pill danger-text" onClick={() => remove(item)}>Remove</button>
                 </li>
               ))}
             </ul>
@@ -404,7 +445,7 @@ function GroceryTab({ data, run, setSheet, showToast }) {
       {data.restock.length > 0 && (
         <section class="group">
           <div class="group-head static">
-            <span>To restock</span>
+            <span>Staples to restock</span>
             <button class="link" onClick={addAllRestock}>Add all</button>
           </div>
           <ul class="list">
@@ -498,7 +539,8 @@ function WantedTab({ data, run, setSheet, showToast }) {
   return (
     <div>
       <p class="intro muted">
-        What you want to always have. Anything you're out of or short on goes on the grocery list in one tap.
+        Staples you keep in the pantry. When one runs out or runs short, it goes on the grocery list in one tap.
+        Things you buy for a specific dish are on demand and never come back to the list by themselves.
       </p>
       <div class="pad-x">
         <button class="secondary" onClick={() => setSheet({ kind: 'pick' })}>Pick from your current pantry</button>
@@ -569,6 +611,10 @@ function RestockReason({ r }) {
   return <span class="tag bad">{expiryLabel(r.expires_on)?.text}</span>;
 }
 
+function KindTag({ item }) {
+  return item.wanted ? <span class="tag keep">keep stocked</span> : <span class="tag">on demand</span>;
+}
+
 function Stepper({ item, step }) {
   return (
     <div class="stepper">
@@ -589,9 +635,9 @@ function PickSheet({ items, onClose, onSave }) {
     });
   return (
     <Sheet title="Pick wanted items" onClose={onClose}>
-      <p class="muted small">Tick what you want to always have. You can set amounts on each item after.</p>
+      <p class="muted small">Tick the staples you want to always have. The rest stay on demand. You can set amounts on each item after.</p>
       {items.length === 0 ? (
-        <p class="muted">Everything in your pantry is already wanted.</p>
+        <p class="muted">Every item is already a staple.</p>
       ) : (
         <ul class="list pick">
           {items.map((i) => (
@@ -604,7 +650,7 @@ function PickSheet({ items, onClose, onSave }) {
       )}
       <div class="sticky-save">
         <button class="primary" disabled={picked.size === 0} onClick={() => onSave([...picked])}>
-          {picked.size ? `Add ${picked.size} to wanted pantry` : 'Pick items'}
+          {picked.size ? `Keep ${picked.size} in pantry` : 'Pick items'}
         </button>
       </div>
     </Sheet>
@@ -673,10 +719,16 @@ function ItemSheet({ row, presetWanted, onClose, onSave, onRemove, onAddToList, 
           <label>Unit<input value={f.unit} onInput={set('unit')} placeholder="pcs, g, kg…" list="units" /></label>
         </div>
         <p class="hint">Leave the amount blank if you don't count it. 0 means you're out.</p>
-        <label class="check-row">
-          <input type="checkbox" checked={f.wanted} onChange={(e) => setF({ ...f, wanted: e.currentTarget.checked })} />
-          <span>Keep in stock (wanted pantry)</span>
-        </label>
+        <div class="kind-pick">
+          <button type="button" class={f.wanted ? 'on' : ''} onClick={() => setF({ ...f, wanted: true })}>
+            <strong>Keep in pantry</strong>
+            <span>Restocked when you run out</span>
+          </button>
+          <button type="button" class={!f.wanted ? 'on' : ''} onClick={() => setF({ ...f, wanted: false })}>
+            <strong>Buy on demand</strong>
+            <span>Only when a dish needs it</span>
+          </button>
+        </div>
         {f.wanted && (
           <label>Want to have<input inputmode="decimal" value={f.wanted_quantity} onInput={set('wanted_quantity')} placeholder="any amount" /></label>
         )}
