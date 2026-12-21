@@ -1,0 +1,42 @@
+# Loads the supermarket price files (Israel's Food Law) for the supermarket-prices Claude connector.
+# The parsed rows go to the prices-ingest Edge Function, which accepts this workflow's GitHub OIDC
+# token, so there's no password or secret to store. See docs/supermarket-prices.md.
+name: Supermarket prices
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *' # four times a day; stores whose newest file is already loaded are skipped
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Reload every tracked store, even when its newest file is already loaded
+        type: boolean
+        default: false
+      dry_run:
+        description: Download and parse only, without writing anything
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # the OIDC token prices-ingest checks
+
+concurrency:
+  group: prices-load
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/prices/requirements.txt
+      - run: pip install -r scripts/prices/requirements.txt
+      - name: Load prices
+        env:
+          FLAGS: ${{ inputs.force && '--force' || '' }} ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python scripts/prices/load.py $FLAGS
