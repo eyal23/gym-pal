@@ -6,3 +6,4 @@ supabase/.temp/
 .DS_Store
 *.csv
 !scripts/strong-import/fixtures/*.csv
+!app/tests/fixtures/*.csv
