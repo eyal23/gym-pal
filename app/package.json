@@ -42,7 +42,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --test --no-warnings=MODULE_TYPELESS_PACKAGE_JSON 'tests/*.test.mjs'"
   },
   "private": true
 }

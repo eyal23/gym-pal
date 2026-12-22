@@ -38,6 +38,7 @@ jobs:
             app/package-lock.json
             pantry/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npx expo export --platform web --output-dir dist
       - run: node scripts/web-postbuild.mjs dist /gym-pal
       # The pantry app (pantry/) is published next to Gym Pal at /gym-pal/pantry/.
