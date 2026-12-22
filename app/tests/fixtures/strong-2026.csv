@@ -1,0 +1,8 @@
+Date,Timezone,Workout,Workout Duration (s),Group,Exercise,Set,Weight (kg),Reps,RPE,Distance (m),Duration (s),Rest Timer (s),Workout Notes,Exercise Notes
+2026-01-05 18:30:00,Europe/London (+00:00) [device],Upper,3600,,Bench Press (Barbell),W,40,10,,,,90,Good session,
+2026-01-05 18:30:00,Europe/London (+00:00) [device],Upper,3600,,Bench Press (Barbell),1,80,5,8,,,180,Good session,Paused first rep
+2026-01-05 18:30:00,Europe/London (+00:00) [device],Upper,3600,,Bench Press (Barbell),F,80,3,,,,180,Good session,
+2026-01-05 18:30:00,Europe/London (+00:00) [device],Upper,3600,A,Pull Up,1,,8,,,,60,Good session,
+2026-01-05 18:30:00,Europe/London (+00:00) [device],Upper,3600,A,Plank,1,,,,,45,60,Good session,
+2026-07-10 07:15:00,Asia/Bangkok (+07:00),"Legs, short",1800,,Running,1,,,,2500,900,,,
+2026-07-10 07:15:00,Asia/Bangkok (+07:00),"Legs, short",1800,,Squat (Barbell),D,60,12,,,,120,,
