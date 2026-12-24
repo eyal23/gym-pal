@@ -3,10 +3,10 @@ name: Web app
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'pantry/**', '.github/workflows/web-app.yml']
+    paths: ['app/**', 'pantry/**', 'nutrition/**', '.github/workflows/web-app.yml']
   # Pull requests only build (a check that the web app still compiles); publishing happens from main.
   pull_request:
-    paths: ['app/**', 'pantry/**', '.github/workflows/web-app.yml']
+    paths: ['app/**', 'pantry/**', 'nutrition/**', '.github/workflows/web-app.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,7 @@ jobs:
           cache-dependency-path: |
             app/package-lock.json
             pantry/package-lock.json
+            nutrition/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npx expo export --platform web --output-dir dist
@@ -45,6 +46,10 @@ jobs:
       - name: Build the pantry app
         working-directory: pantry
         run: npm ci && npm run build && cp -r dist ../app/dist/pantry
+      # The nutrition app (nutrition/) is published at /gym-pal/nutrition/.
+      - name: Build the nutrition app
+        working-directory: nutrition
+        run: npm ci && npm run build && cp -r dist ../app/dist/nutrition
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
