@@ -27,7 +27,9 @@ log by saved_food + servings; offer to save a new recurring food with save_food.
 "Same as yesterday" or a repeated item: use find_entries to reuse the macros they logged before.
 After logging, tell them what's left for the day from the returned totals. To fix a mistake use
 update_entry; to remove one use delete_entry (ids come from get_day or find_entries).
-For "how am I doing", use get_day for one day and get_summary for a week or longer.\nBody weight: log_weight and get_weights (shared with Gym Pal); judge the trend by the 7-day average.\nPhotos of food: estimate the items yourself from the photo, then log_food them with notes "from photo".`;
+For "how am I doing", use get_day for one day and get_summary for a week or longer.
+Body weight: log_weight and get_weights (shared with Gym Pal); judge the trend by the 7-day average.
+Photos of food: estimate the items yourself from the photo, then log_food them with notes "from photo".`;
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
