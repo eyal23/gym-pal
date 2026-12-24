@@ -1,0 +1,10 @@
+{
+  "name": "Nutrition",
+  "short_name": "Nutrition",
+  "start_url": "/gym-pal/nutrition/",
+  "scope": "/gym-pal/nutrition/",
+  "display": "standalone",
+  "background_color": "#0B0C0F",
+  "theme_color": "#0B0C0F",
+  "icons": [{ "src": "/gym-pal/nutrition/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
