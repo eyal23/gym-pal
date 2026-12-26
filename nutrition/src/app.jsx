@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { auth, isDemo } from './supabase.js';
+import { isBarcode } from './off.js';
 import {
   MEALS, api, removeEntry, restoreEntry, today, addDays, weekStart, dayLabel, shortDay, dayNum, rangeLabel,
   mealForNow, num, r0, r1, totals, fmtQty, targetOn, withAverages,
@@ -124,12 +125,19 @@ function Main({ email }) {
     setTab('today');
   }
 
-  async function saveEntry(fields, row) {
+  async function saveEntry(fields, row, food) {
     setSheet(null);
     if (row) await run(() => api.updateEntry(row.id, fields));
     else {
       const eaten_at = fields.eaten_on === today() ? new Date().toISOString() : null;
-      await run(() => api.addEntry({ ...fields, eaten_at }));
+      await run(async () => {
+        let food_id = fields.food_id;
+        // A scanned product is saved to "my foods" (one serving = the amount logged now), so the next
+        // scan of the same barcode, and Claude, find it.
+        if (food) food_id = (await api.saveFood(food)).id;
+        return api.addEntry({ ...fields, eaten_at, ...(food_id ? { food_id } : {}) });
+      });
+      if (food) showToast(`Saved ${food.name} to your foods`);
     }
   }
   async function deleteEntry(row) {
@@ -523,7 +531,29 @@ function EntrySheet({ row, date, onClose, onSave, onDelete }) {
   const [recent, setRecent] = useState([]);
   const [foods, setFoods] = useState([]);
   const [focus, setFocus] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scan, setScan] = useState(null); // { barcode, source: 'saved'|'off'|'none'|'looking'|'error', error? }
+  const [keepFood, setKeepFood] = useState(true);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.currentTarget.value }));
+
+  async function onCode(code) {
+    setScanning(false);
+    setScan({ barcode: code, source: 'looking' });
+    try {
+      const r = await api.lookupBarcode(code);
+      if (!r) {
+        setScan({ barcode: code, source: 'none' });
+        return;
+      }
+      const s = r.food;
+      // Products from Open Food Facts come per 100 g/ml: start at one serving when it's known.
+      const qty = r.source === 'off' && s.serving?.quantity ? s.serving.quantity : s.quantity;
+      pick(s, qty);
+      setScan({ barcode: code, source: r.source, serving: s.serving?.label ?? null });
+    } catch (e) {
+      setScan({ barcode: code, source: 'error', error: e.message });
+    }
+  }
 
   useEffect(() => {
     if (row) return;
@@ -542,11 +572,13 @@ function EntrySheet({ row, date, onClose, onSave, onDelete }) {
     return [...saved, ...past].slice(0, 6);
   }, [f.name, recent, foods, base]);
 
-  function pick(s) {
+  function pick(s, qty) {
     setBase(s);
+    const k = qty !== undefined && num(s.quantity) && qty !== null ? Number(qty) / Number(s.quantity) : 1;
+    const sc = (v) => (v === null || v === undefined ? '' : String(Math.round(Number(v) * k * 10) / 10));
     setF((x) => ({
-      ...x, name: s.name, quantity: toStr(s.quantity), unit: s.unit ?? '', kcal: toStr(s.kcal),
-      protein_g: toStr(s.protein_g), carbs_g: toStr(s.carbs_g), fat_g: toStr(s.fat_g),
+      ...x, name: s.name, quantity: toStr(qty ?? s.quantity), unit: s.unit ?? '', kcal: sc(s.kcal),
+      protein_g: sc(s.protein_g), carbs_g: sc(s.carbs_g), fat_g: sc(s.fat_g),
     }));
   }
   // Changing the amount of a picked item scales its macros.
@@ -569,11 +601,16 @@ function EntrySheet({ row, date, onClose, onSave, onDelete }) {
   function submit(e) {
     e.preventDefault();
     if (!valid) return;
-    onSave({
+    const fields = {
       name: f.name.trim(), meal: f.meal, eaten_on: f.eaten_on, quantity: num(f.quantity), unit: f.unit.trim() || null,
       kcal: num(f.kcal), protein_g: num(f.protein_g), carbs_g: num(f.carbs_g), fat_g: num(f.fat_g),
       notes: f.notes.trim() || null, ...(base?.food_id && !row ? { food_id: base.food_id } : {}),
-    }, row);
+    };
+    const saveScanned = !row && scan && ['off', 'none'].includes(scan.source) && keepFood;
+    onSave(fields, row, saveScanned ? {
+      name: fields.name, barcode: scan.barcode, serving_quantity: fields.quantity, serving_unit: fields.unit,
+      kcal: fields.kcal, protein_g: fields.protein_g, carbs_g: fields.carbs_g, fat_g: fields.fat_g,
+    } : null);
   }
 
   return (
@@ -582,9 +619,16 @@ function EntrySheet({ row, date, onClose, onSave, onDelete }) {
         <div class="sheet-head">
           <button type="button" class="link" onClick={onClose}>Cancel</button>
           <b>{row ? 'Edit item' : 'Add food'}</b>
-          <button class="link" disabled={!valid}>Save</button>
+          <button class="link" disabled={!valid || scanning}>Save</button>
         </div>
-        <div class="form">
+        {scanning && <Scanner onCode={onCode} onCancel={() => setScanning(false)} />}
+        <div class="form" style={scanning ? { display: 'none' } : undefined}>
+          {!row && (
+            <button type="button" class="secondary scan-btn" onClick={() => setScanning(true)}>
+              ▦ Scan a barcode
+            </button>
+          )}
+          {scan && <ScanNote scan={scan} />}
           <label>
             What
             <input value={f.name} onInput={(e) => { setBase(null); set('name')(e); }} onFocus={() => setFocus(true)}
@@ -623,7 +667,13 @@ function EntrySheet({ row, date, onClose, onSave, onDelete }) {
           </div>
           <label>Day<input type="date" value={f.eaten_on} max={today()} onInput={set('eaten_on')} /></label>
           <label>Notes<input value={f.notes} onInput={set('notes')} placeholder="Optional" /></label>
-          {!row && <p class="hint">Tip: tell Claude what you ate and it works out the macros for you.</p>}
+          {scan && ['off', 'none'].includes(scan.source) && (
+            <label class="check-row">
+              <input type="checkbox" checked={keepFood} onChange={(e) => setKeepFood(e.currentTarget.checked)} />
+              Save to my foods, so the next scan finds it
+            </label>
+          )}
+          {!row && !scan && <p class="hint">Tip: tell Claude what you ate and it works out the macros for you.</p>}
           {row && (
             <div class="actions">
               <button type="button" class="danger-text" onClick={() => onDelete(row)}>Remove item</button>
@@ -768,6 +818,83 @@ function WeightSheet({ date, value, onClose, onSave, onDelete }) {
           )}
         </div>
       </form>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Barcode scanning (camera, read on the phone; macros from Open Food Facts)
+// ---------------------------------------------------------------------------
+function ScanNote({ scan }) {
+  if (scan.source === 'looking') return <p class="scan-note muted">Looking up {scan.barcode}…</p>;
+  if (scan.source === 'saved') return <p class="scan-note good">From your saved foods ({scan.barcode}). Change the amount if needed.</p>;
+  if (scan.source === 'off') {
+    return (
+      <p class="scan-note">
+        Found on Open Food Facts ({scan.barcode}). {scan.serving ? `It starts at one serving (${scan.serving}).` : 'It starts at 100 g.'} Change the amount and the macros follow. Check them against the label.
+      </p>
+    );
+  }
+  if (scan.source === 'none') return <p class="scan-note warn">{scan.barcode} isn't on Open Food Facts. Fill it in from the label, or ask Claude.</p>;
+  return <p class="scan-note bad">Couldn't look up {scan.barcode}: {scan.error}</p>;
+}
+
+function Scanner({ onCode, onCancel }) {
+  const video = useRef();
+  const [error, setError] = useState(null);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    let controls;
+    let done = false;
+    (async () => {
+      try {
+        const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
+          import('@zxing/browser'),
+          import('@zxing/library'),
+        ]);
+        const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [
+          BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128,
+        ]]]);
+        const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120 });
+        controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' } } },
+          video.current,
+          (result) => {
+            if (!result || done) return;
+            const text = result.getText();
+            if (!isBarcode(text)) return;
+            done = true;
+            controls?.stop();
+            navigator.vibrate?.(40);
+            onCode(text);
+          },
+        );
+        if (done) controls.stop();
+      } catch (e) {
+        setError(e?.name === 'NotAllowedError'
+          ? 'Camera access was turned off for this app. Allow the camera in your phone settings, or type the number below.'
+          : 'The camera is not available here. Type the number under the barcode below.');
+      }
+    })();
+    return () => {
+      done = true;
+      controls?.stop();
+    };
+  }, []);
+  return (
+    <div class="scanner">
+      {!error && (
+        <div class="viewfinder">
+          <video ref={video} playsInline muted autoPlay />
+          <div class="frame" />
+        </div>
+      )}
+      {error ? <p class="scan-note warn">{error}</p> : <p class="hint">Point the camera at the barcode.</p>}
+      <div class="quick-add manual">
+        <input inputMode="numeric" placeholder="Or type the barcode number" value={typed} onInput={(e) => setTyped(e.currentTarget.value.replace(/\D/g, ''))} />
+        <button type="button" class="pill" disabled={!isBarcode(typed)} onClick={() => onCode(typed)}>Look up</button>
+      </div>
+      <button type="button" class="secondary" onClick={onCancel}>Back</button>
     </div>
   );
 }

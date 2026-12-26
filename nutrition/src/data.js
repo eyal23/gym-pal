@@ -1,5 +1,6 @@
 import { supabase, isDemo } from './supabase.js';
 import { demoApi } from './demo.js';
+import { lookupOFF } from './off.js';
 
 // All reads and writes go through the public nutrition_* views (row level security applies).
 // Rows are never hard-deleted: "remove" sets deleted_at.
@@ -59,6 +60,21 @@ const liveApi = {
     const out = check(await supabase.rpc('mcp_nutrition_delete_weight', { p_date: date }));
     if (out?.error) throw new Error(out.error);
     return out;
+  },
+  // A product by barcode: the person's own saved food first, else Open Food Facts.
+  async lookupBarcode(code) {
+    const saved = check(await supabase.from('nutrition_foods').select('*').eq('barcode', code).is('deleted_at', null).limit(1))[0];
+    if (saved) {
+      return { source: 'saved', food: { name: saved.name, barcode: code, quantity: saved.serving_quantity, unit: saved.serving_unit,
+        kcal: saved.kcal, protein_g: saved.protein_g, carbs_g: saved.carbs_g, fat_g: saved.fat_g, food_id: saved.id } };
+    }
+    const off = await lookupOFF(code);
+    return off ? { source: 'off', food: off } : null;
+  },
+  async saveFood(fields) {
+    const out = check(await supabase.rpc('mcp_nutrition_save_food', { p_food: fields }));
+    if (out?.error) throw new Error(out.error);
+    return out.saved ?? out.updated;
   },
   addEntry: async (fields) => check(await supabase.from('nutrition_entries').insert(fields).select(ENTRY_FIELDS).single()),
   updateEntry: async (id, fields) => check(await supabase.from('nutrition_entries').update(fields).eq('id', id).select(ENTRY_FIELDS).single()),

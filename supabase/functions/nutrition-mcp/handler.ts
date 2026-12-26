@@ -29,6 +29,7 @@ After logging, tell them what's left for the day from the returned totals. To fi
 update_entry; to remove one use delete_entry (ids come from get_day or find_entries).
 For "how am I doing", use get_day for one day and get_summary for a week or longer.
 Body weight: log_weight and get_weights (shared with Gym Pal); judge the trend by the 7-day average.
+Packaged products: lookup_barcode with the digits under the barcode (also readable from a photo).
 Photos of food: estimate the items yourself from the photo, then log_food them with notes "from photo".`;
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -41,6 +42,8 @@ interface Tool {
   annotations: Record<string, unknown>;
   rpc: string;
   args: (input: Record<string, any>) => Record<string, unknown>;
+  /** Tools that do more than one SQL call run here instead (rpc is then only a label). */
+  run?: (env: Env, token: string, input: Record<string, any>) => Promise<{ ok: boolean; data: unknown }>;
 }
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -59,7 +62,7 @@ const itemSchema = {
     quantity: { type: 'number', minimum: 0, description: 'Amount eaten, e.g. 150.' },
     unit: { type: 'string', description: 'g, ml, piece, slice, tbsp, tsp, cup, serving, portion.' },
     ...macros,
-    saved_food: { type: 'string', description: 'Name or id of a saved food. Its macros × servings are used unless you pass kcal etc.' },
+    saved_food: { type: 'string', description: 'Name, barcode or id of a saved food. Its macros × servings are used unless you pass kcal etc.' },
     servings: { type: 'number', minimum: 0, description: 'With saved_food: how many servings (default 1).' },
     date,
     time: { type: 'string', description: 'Local time HH:MM, if known.' },
@@ -179,7 +182,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'save_food',
     title: 'Save food',
-    description: 'Save a food or recipe with macros per serving, or update the saved food with the same name. Ask before saving one they did not ask for.',
+    description: 'Save a food or recipe with macros per serving, or update the saved food with the same barcode or name. Ask before saving one they did not ask for.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -188,6 +191,7 @@ export const TOOLS: Tool[] = [
         serving_unit: { type: 'string' },
         ...macros,
         notes: { type: 'string', description: 'e.g. the recipe.' },
+        barcode: { type: 'string', pattern: '^[0-9]{6,14}$', description: 'For packaged products: the next lookup_barcode or app scan finds this food.' },
       },
       required: ['name', 'kcal'],
       additionalProperties: false,
@@ -229,6 +233,22 @@ export const TOOLS: Tool[] = [
     args: (i) => ({ p_target: i }),
   },
   {
+    name: 'lookup_barcode',
+    title: 'Look up barcode',
+    description:
+      "A packaged product by its barcode (EAN/UPC digits): the person's saved food with that barcode if there is one, otherwise Open Food Facts (macros per 100 g or ml, plus serving size when known). Scale to the amount eaten, then log_food. Offer save_food with the barcode for products they buy again.",
+    inputSchema: {
+      type: 'object',
+      properties: { barcode: { type: 'string', pattern: '^[0-9]{6,14}$' } },
+      required: ['barcode'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    rpc: 'mcp_nutrition_food_by_barcode',
+    args: (i) => ({ p_code: i.barcode }),
+    run: lookupBarcode,
+  },
+  {
     name: 'log_weight',
     title: 'Log weight',
     description: "Log body weight in kg for a day (default today); replaces that day's weigh-in. Shared with the Gym Pal app. Returns the last 4 weeks with 7-day averages.",
@@ -268,6 +288,56 @@ export const TOOLS: Tool[] = [
     args: (i) => ({ p_date: i.date }),
   },
 ];
+
+// ---------------------------------------------------------------------------
+// Barcode lookup: saved foods first, then Open Food Facts (public, free, no key).
+// ---------------------------------------------------------------------------
+const OFF_FIELDS = 'code,product_name,product_name_he,product_name_en,brands,nutriments,serving_size,serving_quantity,quantity';
+const round1 = (v: unknown) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
+
+export function normalizeOFF(product: any, code: string) {
+  if (!product) return null;
+  const nu = product.nutriments ?? {};
+  let kcal = round1(nu['energy-kcal_100g']);
+  if (kcal === null && nu['energy-kj_100g'] !== undefined) kcal = round1(Number(nu['energy-kj_100g']) / 4.184);
+  if (kcal === null) return null;
+  const liquid = /\bml\b|\bl\b|liter|litre/i.test(`${product.quantity ?? ''} ${product.serving_size ?? ''}`) && !/\bg\b/i.test(product.quantity ?? '');
+  return {
+    source: 'open_food_facts',
+    barcode: code,
+    name: product.product_name || product.product_name_en || product.product_name_he || null,
+    name_he: product.product_name_he || null,
+    brand: product.brands?.split(',')[0]?.trim() || null,
+    per: liquid ? '100 ml' : '100 g',
+    kcal,
+    protein_g: round1(nu.proteins_100g),
+    carbs_g: round1(nu.carbohydrates_100g),
+    fat_g: round1(nu.fat_100g),
+    serving_size: product.serving_size || null,
+    serving_quantity: round1(product.serving_quantity),
+  };
+}
+
+async function lookupBarcode(env: Env, token: string, input: Record<string, any>): Promise<{ ok: boolean; data: unknown }> {
+  const code = String(input.barcode ?? '').trim();
+  if (!/^[0-9]{6,14}$/.test(code)) return { ok: true, data: { error: 'A barcode is 6 to 14 digits' } };
+  const saved = await callRpc(env, token, 'mcp_nutrition_food_by_barcode', { p_code: code });
+  if (!saved.ok) return saved;
+  if (saved.data) return { ok: true, data: { source: 'saved_food', food: saved.data } };
+  const f = env.fetch ?? fetch;
+  try {
+    const res = await f(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`, {
+      headers: { 'User-Agent': 'NutritionConnector/1.0 (personal food log)' },
+    });
+    if (res.status === 404) return { ok: true, data: { found: false, barcode: code, note: 'Not on Open Food Facts; ask for the label or a photo of it.' } };
+    if (!res.ok) return { ok: true, data: { error: `Open Food Facts answered ${res.status}; try again later or use the label.` } };
+    const j = await res.json();
+    const p = normalizeOFF(j.product, code);
+    return { ok: true, data: p ?? { found: false, barcode: code, note: 'On Open Food Facts without calories; use the label.' } };
+  } catch {
+    return { ok: true, data: { error: 'Could not reach Open Food Facts; use the label.' } };
+  }
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -383,7 +453,7 @@ async function handleMessage(env: Env, token: string, msg: RpcRequest): Promise<
       const tool = TOOLS.find((t) => t.name === msg.params?.name);
       if (!tool) return rpcError(msg.id, -32602, `Unknown tool: ${msg.params?.name}`);
       const input = (msg.params?.arguments ?? {}) as Record<string, any>;
-      const { ok, data } = await callRpc(env, token, tool.rpc, tool.args(input));
+      const { ok, data } = tool.run ? await tool.run(env, token, input) : await callRpc(env, token, tool.rpc, tool.args(input));
       if (!ok) {
         const message = (data as { message?: string })?.message ?? (typeof data === 'string' ? data : 'Request failed');
         return rpcResult(msg.id, { content: [{ type: 'text', text: message }], isError: true });

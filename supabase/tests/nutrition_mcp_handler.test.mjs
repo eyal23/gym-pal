@@ -21,9 +21,15 @@ function fakeSupabase(log = []) {
         ? Response.json({ id: USER })
         : Response.json({ msg: 'bad jwt' }, { status: 401 });
     }
+    if (url.startsWith('https://world.openfoodfacts.org/')) {
+      if (url.includes('/7290000000000.json')) return new Response('{}', { status: 404 });
+      return Response.json({ status: 1, product: { product_name: 'Milk 3%', brands: 'Tnuva,Other', quantity: '1 l', serving_size: '250 ml', serving_quantity: 250,
+        nutriments: { 'energy-kcal_100g': 60, proteins_100g: 3.3, carbohydrates_100g: 4.7, fat_100g: 3 } } });
+    }
     if (url.includes('/rest/v1/rpc/')) {
       const fn = url.split('/rpc/')[1];
       const body = JSON.parse(init.body);
+      if (fn === 'mcp_nutrition_food_by_barcode') return Response.json(body.p_code === '7291111111111' ? { id: 'f1', name: 'My yogurt', kcal: 95 } : null);
       if (fn === 'mcp_nutrition_log' && body.p_items.some((i) => i.kcal === undefined && !i.saved_food))
         return Response.json({ message: 'Item "x" needs kcal (or a saved_food).' }, { status: 400 });
       return Response.json({ fn, args: body });
@@ -62,7 +68,7 @@ test('initialize and tools/list', async () => {
   const j = await (await handle(post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), env())).json();
   assert.deepEqual(j.result.tools.map((t) => t.name), [
     'log_food', 'get_day', 'get_summary', 'update_entry', 'delete_entry', 'find_entries',
-    'list_saved_foods', 'save_food', 'delete_saved_food', 'get_targets', 'set_targets', 'log_weight', 'get_weights', 'delete_weight']);
+    'list_saved_foods', 'save_food', 'delete_saved_food', 'get_targets', 'set_targets', 'lookup_barcode', 'log_weight', 'get_weights', 'delete_weight']);
   assert.ok(j.result.tools.every((t) => !('rpc' in t) && t.inputSchema.type === 'object'));
 });
 
@@ -104,4 +110,22 @@ test('weight tools', async () => {
   assert.deepEqual(out, { fn: 'mcp_nutrition_weights', args: { p_from: null, p_to: null } });
   out = JSON.parse((await call('delete_weight', { date: '2026-12-24' })).content[0].text);
   assert.deepEqual(out.args, { p_date: '2026-12-24' });
+});
+
+test('lookup_barcode: saved food first, then Open Food Facts, with a generic User-Agent', async () => {
+  let out = JSON.parse((await call('lookup_barcode', { barcode: '7291111111111' })).content[0].text);
+  assert.deepEqual(out, { source: 'saved_food', food: { id: 'f1', name: 'My yogurt', kcal: 95 } });
+  const log = [];
+  out = JSON.parse((await call('lookup_barcode', { barcode: '7290004131074' }, log)).content[0].text);
+  assert.equal(out.source, 'open_food_facts');
+  assert.equal(out.brand, 'Tnuva');
+  assert.equal(out.per, '100 ml');
+  assert.deepEqual([out.kcal, out.protein_g, out.carbs_g, out.fat_g, out.serving_quantity], [60, 3.3, 4.7, 3, 250]);
+  const off = log.find((l) => l.url.includes('openfoodfacts'));
+  assert.match(new Headers(off.init.headers).get('user-agent'), /^NutritionConnector/);
+  assert.equal(new Headers(off.init.headers).get('authorization'), null);
+  out = JSON.parse((await call('lookup_barcode', { barcode: '7290000000000' })).content[0].text);
+  assert.equal(out.found, false);
+  const bad = await call('lookup_barcode', { barcode: 'abc' });
+  assert.equal(bad.isError, true);
 });
