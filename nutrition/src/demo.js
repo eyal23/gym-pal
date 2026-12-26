@@ -103,6 +103,18 @@ export const demoApi = {
     if (row) row.deleted_at = now();
     return { deleted: { date } };
   },
+  async lookupBarcode(code) {
+    const saved = live(db.foods).find((f) => f.barcode === code);
+    if (saved) return { source: 'saved', food: { ...clone(saved), quantity: saved.serving_quantity, unit: saved.serving_unit, food_id: saved.id } };
+    if (code.endsWith('0')) return null; // lets the demo show "not found"
+    return { source: 'off', food: { name: 'Demo protein pudding · Brand', barcode: code, quantity: 100, unit: 'g', kcal: 72, protein_g: 10, carbs_g: 5.5, fat_g: 1, serving: { quantity: 200, label: '200 g' } } };
+  },
+  async saveFood(fields) {
+    let row = live(db.foods).find((f) => (fields.barcode && f.barcode === fields.barcode) || f.name.toLowerCase() === fields.name.toLowerCase());
+    if (row) Object.assign(row, fields);
+    else db.foods.push((row = { id: id(), deleted_at: null, ...fields }));
+    return clone(row);
+  },
   async foods() {
     return clone(live(db.foods));
   },

@@ -56,12 +56,19 @@ select pg_temp.expect((select count(*) from public.body_weights where measured_o
 select pg_temp.expect(public.mcp_nutrition_log_weight(5, null) ? 'error', 'silly weight refused');
 select pg_temp.expect_error($$insert into public.body_weights (measured_on, weight_kg) values ('2026-12-02', 80)$$, 'connector still cannot write body_weights directly');
 
+select pg_temp.expect(public.mcp_nutrition_save_food('{"name":"Greek yogurt","barcode":"7290000000001","serving_quantity":100,"serving_unit":"g","kcal":95,"protein_g":10}') ? 'saved', 'connector saves a food with a barcode');
+select pg_temp.expect((public.mcp_nutrition_food_by_barcode('7290000000001') ->> 'name') = 'Greek yogurt', 'food found by barcode');
+select pg_temp.expect(public.mcp_nutrition_save_food('{"name":"Greek yogurt 0%","barcode":"7290000000001","kcal":60}') ? 'updated', 'same barcode updates, no duplicate');
+select pg_temp.expect((public.mcp_nutrition_log('[{"saved_food":"7290000000001","servings":1.5,"date":"2026-12-01"}]') -> 'logged' -> 0 ->> 'kcal')::numeric = 90, 'log by barcode scales the serving');
+select pg_temp.expect_error($$select public.mcp_nutrition_save_food('{"name":"Bad","barcode":"abc","kcal":1}')$$, 'bad barcode refused');
+
 -- ---------- D2 sees nothing of D1 ----------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', true);
 select set_config('request.jwt.claims', '{}', true);
 select pg_temp.expect((select count(*) from public.nutrition_entries) = 0, 'other user sees no entries');
 select pg_temp.expect((select count(*) from public.nutrition_days) = 0, 'other user sees no day totals');
 select pg_temp.expect(jsonb_array_length(public.mcp_nutrition_weights('2026-01-01', '2026-12-31') -> 'weigh_ins') = 0, 'other user sees no weights');
+select pg_temp.expect(public.mcp_nutrition_food_by_barcode('7290000000001') is null, 'other user does not see the saved barcode');
 select pg_temp.expect(public.mcp_nutrition_delete_entry((select '00000000-0000-0000-0000-000000000000'::uuid)) ? 'error', 'other user cannot delete');
 update public.nutrition_entries set kcal = 1;
 reset role;
